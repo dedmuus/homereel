@@ -1,0 +1,288 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { Icon, IconButton, TextButton } from "../components/icon_button.slint";
+import { WrappedBar, WrappedSlide, WrappedVideo } from "../models.slint";
+
+/// The card that says Wrapped is ready, in the style of the question boxes.
+export component WrappedCard {
+    if Hub.wrapped-card: Rectangle {
+        opacity: 0;
+        animate opacity { duration: Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        init => { self.opacity = 1; }
+        background: #000000a0;
+        TouchArea { scroll-event(e) => { accept } }
+        Rectangle {
+            width: min(440px, root.width - 40px);
+            height: content.preferred-height;
+            border-radius: Theme.radius;
+            background: #232323;
+            border-width: 1px;
+            border-color: Theme.divider;
+            content := VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+                Text { text: "Your \{Hub.wrapped-year} Wrapped is ready"; color: Theme.text-bright; font-size: 18px; wrap: word-wrap; }
+                Text { text: "See what you watched this year."; color: Theme.text-item; font-size: 14px; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    TextButton { text: "Later"; clicked => { Hub.wrapped-close(); } }
+                    TextButton { text: "Play"; primary: true; clicked => { Hub.wrapped-play(); } }
+                }
+            }
+        }
+    }
+}
+
+component Line inherits Text {
+    color: Theme.text-item;
+    font-size: 16px;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-size: 16px;
+    horizontal-alignment: center;
+    overflow: elide;
+}
+
+/// The large number, with its words beside it.
+component Big inherits HorizontalLayout {
+    in property <string> number;
+    in property <string> unit;
+    in property <length> size: 88px;
+    alignment: center;
+    spacing: 14px;
+    Text { text: root.number; color: Theme.accent; font-size: root.size; }
+    if root.unit != "": VerticalLayout {
+        alignment: end;
+        padding-bottom: root.size * 0.18;
+        Text { text: root.unit; color: Theme.text-bright; font-size: 28px; }
+    }
+}
+
+component Picture inherits Rectangle {
+    in property <image> source;
+    in property <bool> has-image;
+    border-radius: 6px;
+    clip: true;
+    background: Theme.recessed;
+    if root.has-image: Image { width: 100%; height: 100%; source: root.source; image-fit: contain; }
+    if !root.has-image: Icon { shape: Icons.video; color: Theme.divider; }
+}
+
+component Bars inherits HorizontalLayout {
+    in property <[WrappedBar]> bars;
+    in property <length> tall;
+    spacing: 4px;
+    for bar in root.bars: VerticalLayout {
+        spacing: 6px;
+        horizontal-stretch: 1;
+        Rectangle {
+            height: root.tall;
+            accessible-role: text;
+            accessible-label: bar.name;
+            Rectangle {
+                y: parent.height - self.height;
+                height: max(2px, parent.height * bar.share);
+                border-radius: 3px;
+                background: bar.strongest ? Theme.accent : Theme.divider;
+            }
+        }
+        // The room is kept without a label, so the bars stay the same width.
+        Rectangle {
+            height: 18px;
+            Text { width: 40px; x: (parent.width - self.width) / 2; text: bar.label; color: Theme.text; font-size: 12px; horizontal-alignment: center; }
+        }
+    }
+}
+
+component SlideView inherits Rectangle {
+    in property <WrappedSlide> slide;
+    property <length> room: min(720px, self.width - 40px);
+    opacity: 0;
+    animate opacity { duration: Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    init => { self.opacity = 1; }
+
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        width: root.room;
+        height: parent.height;
+        padding-bottom: 20px;
+        alignment: center;
+        spacing: 10px;
+
+        if root.slide.heading != "": Heading { text: root.slide.heading; }
+
+        if root.slide.kind == 1: Text {
+            text: root.slide.line;
+            color: Theme.text-bright;
+            font-size: 36px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.slide.kind == 1 && root.slide.note != "": Line { text: root.slide.note; color: Theme.text; font-size: 14px; }
+
+        if root.slide.kind == 2 || root.slide.kind == 3 || root.slide.kind == 6 || root.slide.kind == 7 || root.slide.kind == 8:
+            Big { number: root.slide.big; unit: root.slide.unit; }
+        if root.slide.kind == 2 || root.slide.kind == 3 || root.slide.kind == 6 || root.slide.kind == 7 || root.slide.kind == 8:
+            Line { text: root.slide.line; }
+        if root.slide.kind == 2 && root.slide.note != "": Line { text: root.slide.note; color: Theme.text; }
+
+        if root.slide.kind == 4: HorizontalLayout {
+            alignment: center;
+            Picture {
+                height: clamp(root.height - 260px, 90px, 360px);
+                width: self.height * 16 / 9;
+                source: Hub.wrapped-picture;
+                has-image: Hub.wrapped-picture.width > 0;
+            }
+        }
+        if root.slide.kind == 4: Text {
+            text: root.slide.line;
+            color: Theme.text-bright;
+            font-size: 18px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        if root.slide.kind == 4: Big { number: root.slide.big; unit: root.slide.unit; size: 64px; }
+        if root.slide.kind == 4 && root.slide.note != "": Text {
+            text: root.slide.note;
+            color: Theme.text;
+            font-size: 14px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+
+        if root.slide.kind == 5: VerticalLayout {
+            property <length> line-height: clamp((root.height - 120px) / 5, 40px, 72px);
+            spacing: 6px;
+            for video[index] in Hub.wrapped-top: HorizontalLayout {
+                height: parent.line-height;
+                spacing: 12px;
+                Text { width: 20px; text: index + 1; color: Theme.accent; font-size: 20px; vertical-alignment: center; }
+                Picture { width: self.height * 16 / 9; height: parent.height; source: video.image; has-image: video.has-image; }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: video.name; color: Theme.text-bright; font-size: 15px; overflow: elide; }
+                    Text { text: video.detail; color: Theme.text; font-size: 13px; overflow: elide; }
+                }
+            }
+        }
+
+        if root.slide.kind == 6: Line { text: root.slide.note; color: Theme.text-idle; font-size: 13px; }
+        if root.slide.kind == 6: HorizontalLayout {
+            alignment: center;
+            Bars { width: min(420px, root.room); tall: clamp(root.height - 280px, 60px, 220px); bars: Hub.wrapped-weekdays; }
+        }
+
+        if root.slide.kind == 7: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                property <length> step: clamp(floor(root.room / 1px / Hub.wrapped-weeks) * 1px, 4px, 18px);
+                width: self.step * Hub.wrapped-weeks;
+                height: self.step * 7;
+                accessible-role: image;
+                accessible-label: "Calendar of the days watched";
+                for day in Hub.wrapped-days: Rectangle {
+                    x: day.week * parent.step;
+                    y: day.weekday * parent.step;
+                    width: parent.step - 2px;
+                    height: parent.step - 2px;
+                    border-radius: 2px;
+                    background: Theme.recessed;
+                    if day.level > 0: Rectangle {
+                        border-radius: 2px;
+                        background: Theme.accent.with-alpha(day.level * 0.25);
+                    }
+                }
+            }
+        }
+
+        if root.slide.kind == 8: HorizontalLayout {
+            alignment: center;
+            Bars { width: root.room; tall: clamp(root.height - 260px, 60px, 220px); bars: Hub.wrapped-hours; }
+        }
+
+        if root.slide.kind == 9: Text {
+            text: root.slide.big;
+            color: Theme.accent;
+            font-size: 56px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        if root.slide.kind == 9: Line { text: root.slide.line; }
+
+        if root.slide.kind == 10: HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: min(460px, root.room);
+                spacing: 6px;
+                for line in Hub.wrapped-summary: HorizontalLayout {
+                    spacing: 12px;
+                    Text { width: 150px; text: line.label; color: Theme.text; font-size: 15px; }
+                    Text { horizontal-stretch: 1; text: line.value; color: Theme.text-bright; font-size: 15px; overflow: elide; }
+                }
+            }
+        }
+        if root.slide.kind == 10: HorizontalLayout {
+            alignment: center;
+            padding-top: 10px;
+            TextButton { text: "Done"; primary: true; clicked => { Hub.wrapped-close(); } }
+        }
+    }
+}
+
+/// The slides, over everything below the title bar.
+export component WrappedSlides {
+    if Hub.wrapped-open: Rectangle {
+        background: Theme.window;
+        TouchArea { scroll-event(e) => { accept } }
+        TouchArea {
+            x: 0px;
+            width: parent.width / 3;
+            accessible-role: button;
+            accessible-label: "Previous slide";
+            accessible-action-default => { Hub.wrapped-step(-1); }
+            clicked => { Hub.wrapped-step(-1); }
+        }
+        TouchArea {
+            x: parent.width / 3;
+            width: parent.width - self.x;
+            accessible-role: button;
+            accessible-label: "Next slide";
+            accessible-action-default => { Hub.wrapped-step(1); }
+            clicked => { Hub.wrapped-step(1); }
+        }
+        // One thin piece for each slide.
+        HorizontalLayout {
+            x: 20px;
+            y: 18px;
+            width: parent.width - 76px;
+            height: 3px;
+            spacing: 4px;
+            for slide[index] in Hub.wrapped-slides: Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 1px;
+                background: index <= Hub.wrapped-slide ? Theme.accent : Theme.divider;
+            }
+        }
+        IconButton {
+            x: parent.width - self.width - 10px;
+            y: 4px;
+            shape: Icons.close;
+            label: "Close";
+            clicked => { Hub.wrapped-close(); }
+        }
+        // Only the slide that shows exists, so each one fades in as it arrives.
+        for slide[index] in Hub.wrapped-slides: Rectangle {
+            y: 40px;
+            height: parent.height - self.y;
+            if index == Hub.wrapped-slide: SlideView { width: 100%; height: 100%; slide: slide; }
+        }
+    }
+}

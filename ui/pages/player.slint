@@ -1,0 +1,66 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub, Popup } from "../hub.slint";
+import { Icon } from "../components/icon_button.slint";
+import { ControlBar } from "../components/control_bar.slint";
+import { QueuePanel } from "../components/queue_panel.slint";
+import { TrimStrip } from "../components/trim_strip.slint";
+
+export component PlayerPage {
+    screen := Rectangle {
+        x: 0px;
+        width: parent.width - (panel.shown ? panel.width + 10px : 0px);
+        border-radius: Hub.fullscreen ? 0px : Theme.radius;
+        clip: true;
+        background: black;
+        if Hub.has-media: Image {
+            width: 100%;
+            height: 100%;
+            source: Hub.frame;
+            image-fit: Hub.fill ? cover : contain;
+        }
+        if !Hub.has-media: Icon { width: 96px; height: 96px; shape: Icons.video; color: Theme.divider; }
+        if Hub.loading: Text { text: "Opening…"; color: Theme.text; font-size: 15px; }
+        TouchArea {
+            mouse-cursor: Hub.bars-visible ? default : none;
+            double-clicked => { Hub.toggle-fullscreen(); }
+            pointer-event(e) => {
+                if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                    Hub.open-popup(Popup.main, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                }
+            }
+            // As in VLC: up and down for volume, sideways to move through the video.
+            scroll-event(e) => {
+                if e.delta-y != 0 { Hub.step-volume(e.delta-y > 0 ? 5 : -5); }
+                else if e.delta-x != 0 { Hub.jump(e.delta-x > 0 ? -3 : 3); }
+                accept
+            }
+        }
+        if Hub.trimming: TrimStrip {
+            x: 10px;
+            y: parent.height - self.height - (Hub.fullscreen ? 90px : 10px);
+            width: parent.width - 20px;
+        }
+        if Hub.fullscreen: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            width: min(parent.width - 48px, 1120px);
+            height: Theme.control-bar;
+            opacity: Hub.bars-visible ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: Theme.quick; }
+            border-radius: Theme.radius;
+            background: Theme.window;
+            TouchArea { }
+            ControlBar { width: 100%; floating: true; }
+        }
+    }
+    panel := Rectangle {
+        property <bool> shown: Hub.queue-open && !Hub.pinned;
+        x: parent.width - self.width - (Hub.fullscreen ? 10px : 0px);
+        y: Hub.fullscreen ? 10px : 0px;
+        width: 340px;
+        height: parent.height - (Hub.fullscreen ? 20px : 0px);
+        if panel.shown: QueuePanel { width: 100%; height: 100%; }
+    }
+}

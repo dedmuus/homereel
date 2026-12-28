@@ -1,0 +1,81 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub, Popup } from "../hub.slint";
+import { Icon, IconButton, Scroller } from "icon_button.slint";
+
+/// The open menu, if any. Clicking anywhere else closes it. What it holds comes from Rust.
+export component Menus {
+    property <bool> above: Hub.popup == Popup.audio || Hub.popup == Popup.subtitles || Hub.popup == Popup.playback || Hub.popup == Popup.add-to-playlist;
+    if Hub.popup != Popup.none: Rectangle {
+        TouchArea {
+            pointer-event(e) => { if e.kind == PointerEventKind.down { Hub.close-popup(); } }
+            scroll-event(e) => { accept }
+        }
+        panel := Rectangle {
+            width: 280px;
+            height: min(list.height + 12px, root.height - 24px);
+            x: clamp(root.above ? Hub.popup-x - self.width : Hub.popup-x, 8px, root.width - self.width - 8px);
+            y: clamp(root.above ? Hub.popup-y - self.height : Hub.popup-y, 8px, root.height - self.height - 8px);
+            border-radius: Theme.radius;
+            background: #232323;
+            border-width: 1px;
+            border-color: Theme.divider;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000090;
+            TouchArea { }
+            scroller := Scroller {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                content: list.height;
+                list := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: scroller.width;
+                    height: self.preferred-height;
+                    for item in Hub.menu: Rectangle {
+                        height: item.kind == 1 ? 9px : 32px;
+                        border-radius: 5px;
+                        background: item.kind == 0 && touch.has-hover && item.enabled ? Theme.divider : transparent;
+                        opacity: item.enabled || item.kind == 2 ? 1 : 0.4;
+                        accessible-role: button;
+                        accessible-label: item.text;
+                        accessible-action-default => { Hub.menu-choose(item.id); }
+                        if item.kind == 1: Rectangle { height: 1px; background: Theme.divider; }
+                        touch := TouchArea {
+                            enabled: item.kind == 0 && item.enabled;
+                            clicked => { Hub.menu-choose(item.id); }
+                        }
+                        if item.kind != 1: HorizontalLayout {
+                            padding-right: item.kind == 3 ? 2px : 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                width: item.kind == 2 ? 10px : 32px;
+                                if item.checked: Icon { shape: Icons.check; color: Theme.accent; }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: item.text;
+                                color: item.kind == 2 ? Theme.text-idle : Theme.text-bright;
+                                font-size: item.kind == 2 ? 12px : 14px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if item.kind == 3: IconButton { shape: Icons.minus; label: "Less"; enabled: item.enabled; hover-color: Theme.divider; clicked => { Hub.menu-step(item.id, -1); } }
+                            Text {
+                                width: item.kind == 3 ? 62px : self.preferred-width;
+                                text: item.value;
+                                color: Theme.text;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            if item.kind == 3: IconButton { shape: Icons.plus; label: "More"; enabled: item.enabled; hover-color: Theme.divider; clicked => { Hub.menu-step(item.id, 1); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

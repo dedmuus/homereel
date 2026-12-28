@@ -1,0 +1,48 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { Icon, IconButton, Scroller, TextButton } from "../components/icon_button.slint";
+import { Shelf } from "../components/shelf.slint";
+
+export component HomePage {
+    function report() { Hub.home-view(page.width, page.height, -page.scroll); }
+    changed width => { root.report(); }
+    changed height => { root.report(); }
+    init => { root.report(); }
+    page := Scroller {
+        width: 100%;
+        height: 100%;
+        scroll <=> Hub.home-scroll;
+        content: Hub.home-content;
+        scrolled => { root.report(); }
+        for shelf in Hub.rows: Shelf {
+            x: 0px;
+            width: page.width;
+            shelf: shelf;
+            title-open => { Hub.home-row-open(shelf.index); }
+            card-open(index) => { Hub.home-card-open(shelf.index, index); }
+            card-menu(index, x, y) => { Hub.home-card-menu(shelf.index, index, x, y); }
+            page(side) => { Hub.home-row-page(shelf.index, side); }
+        }
+    }
+    if Hub.rows.length == 0: VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        HorizontalLayout { alignment: center; Icon { width: 72px; height: 72px; shape: Icons.folder; color: Theme.divider; } }
+        Text {
+            text: Hub.has-folders ? "Nothing to show yet" : "Choose a folder to start";
+            color: Theme.text-bright;
+            font-size: 18px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: Hub.has-folders ? "Videos appear here as they are found. You can choose the rows in settings."
+                : "Video Hub shows only the folders you add. Subfolders become categories.";
+            color: Theme.text;
+            font-size: 14px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout { alignment: center; TextButton { text: "Add folder…"; primary: true; clicked => { Hub.add-folder(); } } }
+    }
+}

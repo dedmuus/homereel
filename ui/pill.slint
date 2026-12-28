@@ -1,0 +1,74 @@
+import "../assets/fonts/RobotoSlab-Regular.ttf";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Hub } from "hub.slint";
+import { IconButton } from "components/icon_button.slint";
+import { OpacityControl } from "components/control_bar.slint";
+
+/// "%" and pin, placed over the main window's own while clicks pass through it.
+export component ControlsWindow inherits Window {
+    title: "Video Hub controls";
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.window;
+    default-font-family: "Roboto Slab";
+    width: 82px;
+    height: 32px;
+    HorizontalLayout {
+        spacing: 4px;
+        VerticalLayout { alignment: center; OpacityControl { } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.pin; label: "Unpin"; on: true; clicked => { Hub.toggle-pin(); } } }
+    }
+}
+
+/// The controls while the player is fullscreen and pinned.
+export component PillWindow inherits Window {
+    callback dragged(length, length);
+    callback drag-ended();
+    title: "Video Hub pill";
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.window;
+    default-font-family: "Roboto Slab";
+    width: 284px;
+    height: 40px;
+    TouchArea {
+        property <bool> dragging;
+        mouse-cursor: move;
+        moved => {
+            if self.dragging || abs(self.mouse-x - self.pressed-x) > 4px || abs(self.mouse-y - self.pressed-y) > 4px {
+                self.dragging = true;
+                root.dragged(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && self.dragging {
+                self.dragging = false;
+                root.drag-ended();
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        spacing: 2px;
+        VerticalLayout { alignment: center; OpacityControl { } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.previous; filled: true; label: "Previous"; clicked => { Hub.previous(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Hub.playing ? Icons.pause : Icons.play; filled: true; label: Hub.playing ? "Pause" : "Play"; clicked => { Hub.play-pause(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.next; filled: true; label: "Next"; clicked => { Hub.next(); } } }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                IconButton { shape: Hub.muted ? Icons.muted : Icons.volume; label: "Mute"; on: Hub.muted; }
+                TouchArea {
+                    clicked => { Hub.toggle-mute(); }
+                    scroll-event(e) => { Hub.set-volume(Hub.volume + (e.delta-y > 0 ? 5 : -5)); accept }
+                }
+            }
+        }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.queue; label: "Queue"; on: Hub.queue-open; clicked => { Hub.toggle-queue(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.pin; label: "Unpin"; on: true; clicked => { Hub.toggle-pin(); } } }
+    }
+}

@@ -1,0 +1,161 @@
+import "../assets/fonts/RobotoSlab-Regular.ttf";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Hub, Popup, View } from "hub.slint";
+import { IconButton } from "components/icon_button.slint";
+import { TipLayer } from "components/tip.slint";
+import { ControlBar, OpacityControl } from "components/control_bar.slint";
+import { MiniPlayer } from "components/mini_player.slint";
+import { Sidebar } from "components/sidebar.slint";
+import { Menus } from "components/menus.slint";
+import { Dialogs } from "components/dialogs.slint";
+import { HomePage } from "pages/home.slint";
+import { LibraryPage } from "pages/library.slint";
+import { PlayerPage } from "pages/player.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { WrappedCard, WrappedSlides } from "pages/wrapped.slint";
+import { ControlsWindow, PillWindow } from "pill.slint";
+import { QueueWindow } from "queue_window.slint";
+
+export { ControlsWindow, Hub, PillWindow, QueueWindow, Theme }
+
+component TitleBar {
+    height: Theme.title-bar;
+    TouchArea {
+        double-clicked => { Hub.toggle-maximize(); }
+        moved => { if abs(self.mouse-x - self.pressed-x) > 3px || abs(self.mouse-y - self.pressed-y) > 3px { Hub.window-drag(); } }
+    }
+    HorizontalLayout {
+        x: 10px;
+        width: self.preferred-width;
+        spacing: 4px;
+        VerticalLayout { alignment: center; Image { width: 24px; height: 24px; source: @image-url("../assets/icons/app.png"); } }
+        VerticalLayout {
+            alignment: center;
+            menu := IconButton {
+                shape: Icons.menu;
+                label: "Menu";
+                on: Hub.popup == Popup.main;
+                clicked => { Hub.open-popup(Popup.main, menu.absolute-position.x, menu.absolute-position.y + 36px); }
+            }
+        }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.back; label: "Back"; enabled: Hub.can-go-back; clicked => { Hub.go-back(); } } }
+        if Hub.view != View.player: VerticalLayout { alignment: center; IconButton { shape: Icons.sidebar; label: "Show or hide the sidebar"; on: Hub.sidebar-visible; clicked => { Hub.toggle-sidebar(); } } }
+        VerticalLayout { alignment: center; Rectangle { width: 9px; height: 18px; Rectangle { width: 1px; background: Theme.divider; } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.folder; label: "Open file"; key: "Ctrl+O"; clicked => { Hub.open-file(); } } }
+    }
+    Text {
+        width: max(0px, parent.width - 560px);
+        text: Hub.title;
+        color: Theme.text-idle;
+        font-size: 14px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    HorizontalLayout {
+        x: parent.width - self.width - 8px;
+        width: self.preferred-width;
+        spacing: 4px;
+        if Hub.view == View.player: VerticalLayout { alignment: center; OpacityControl { } }
+        if Hub.view == View.player: VerticalLayout { alignment: center; IconButton { shape: Icons.pin; label: "Keep on top. Clicks go through the video"; key: "Ctrl+Alt+P to undo"; on: Hub.pinned; clicked => { Hub.toggle-pin(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.minimize; label: "Minimize"; clicked => { Hub.minimize(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Hub.maximized ? Icons.restore : Icons.maximize; label: Hub.maximized ? "Restore" : "Maximize"; clicked => { Hub.toggle-maximize(); } } }
+        if Hub.view == View.player: VerticalLayout { alignment: center; IconButton { shape: Icons.fullscreen; label: "Fullscreen"; clicked => { Hub.toggle-fullscreen(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Close"; danger: true; clicked => { Hub.close-window(); } } }
+    }
+}
+
+/// One edge or corner. The number says which, in the order the Rust side uses.
+component Edge inherits TouchArea {
+    in property <int> side;
+    pointer-event(e) => {
+        if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { Hub.window-resize(root.side); }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: Hub.title;
+    icon: @image-url("../assets/icons/app.png");
+    no-frame: true;
+    background: Theme.window;
+    default-font-family: "Roboto Slab";
+    default-font-size: Theme.font;
+    preferred-width: 1280px;
+    preferred-height: 780px;
+    min-width: 760px;
+    min-height: 460px;
+    forward-focus: keys;
+
+    property <bool> player: Hub.view == View.player;
+    property <bool> has-bar: !Hub.fullscreen && (root.player || Hub.has-media);
+    property <length> side: !root.player && !Hub.fullscreen && Hub.sidebar-visible ? 220px : 0px;
+
+    property <int> focus-tick: Hub.focus-tick;
+    changed focus-tick => { keys.focus(); }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            Hub.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) ? accept : reject
+        }
+        if !Hub.fullscreen: TitleBar { x: 0px; y: 0px; width: 100%; }
+        if root.side > 0px: Sidebar {
+            x: 0px;
+            y: Theme.title-bar;
+            width: 220px;
+            height: parent.height - Theme.title-bar - (root.has-bar ? Theme.control-bar : 0px);
+        }
+        content := Rectangle {
+            x: Hub.fullscreen ? 0px : root.side > 0px ? root.side : Theme.margin;
+            y: Hub.fullscreen ? 0px : Theme.title-bar;
+            width: parent.width - self.x - (Hub.fullscreen ? 0px : Theme.margin);
+            height: parent.height - self.y - (Hub.fullscreen ? 0px : root.has-bar ? Theme.control-bar : Theme.margin);
+            border-radius: Hub.fullscreen ? 0px : Theme.radius;
+            clip: true;
+            background: root.player ? transparent : Theme.panel;
+            if Hub.view == View.home: HomePage { width: 100%; height: 100%; }
+            if Hub.view == View.library: LibraryPage { width: 100%; height: 100%; }
+            if Hub.view == View.settings: SettingsPage { width: 100%; height: 100%; }
+            if root.player: PlayerPage { width: 100%; height: 100%; }
+        }
+        if root.has-bar && root.player: ControlBar { x: 0px; y: parent.height - self.height; width: 100%; }
+        if root.has-bar && !root.player: MiniPlayer { x: 0px; y: parent.height - self.height; width: 100%; }
+        if Hub.busy != "" && Hub.view != View.player: Rectangle {
+            x: content.x + 12px;
+            y: content.y + content.height - self.height - 12px;
+            width: state.preferred-width + 24px;
+            height: 28px;
+            border-radius: 6px;
+            background: #1c1c1cf0;
+            state := Text { text: Hub.busy; color: Theme.text; font-size: 13px; }
+        }
+        Rectangle {
+            opacity: Hub.notice-shown ? 1 : 0;
+            visible: self.opacity > 0;
+            // Comes at once, because it often answers a key.
+            animate opacity { duration: Hub.notice-shown ? 0ms : Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            y: content.y + 16px;
+            width: min(note.preferred-width + 36px, parent.width - 80px);
+            height: 40px;
+            border-radius: Theme.radius;
+            background: #232323;
+            border-width: 1px;
+            border-color: Theme.divider;
+            note := Text { width: min(self.preferred-width, parent.width - 24px); text: Hub.notice; color: Theme.text-bright; font-size: 14px; overflow: elide; }
+        }
+        Menus { width: 100%; height: 100%; }
+        WrappedCard { width: 100%; height: 100%; }
+        Dialogs { width: 100%; height: 100%; }
+        WrappedSlides { y: Hub.fullscreen ? 0px : Theme.title-bar; width: 100%; height: parent.height - self.y; }
+        TipLayer { width: 100%; height: 100%; }
+        if !Hub.fullscreen && !Hub.maximized: Rectangle {
+            Edge { side: 0; mouse-cursor: n-resize; y: 0px; height: 4px; }
+            Edge { side: 1; mouse-cursor: s-resize; y: parent.height - 5px; height: 5px; }
+            Edge { side: 2; mouse-cursor: w-resize; x: 0px; width: 5px; }
+            Edge { side: 3; mouse-cursor: e-resize; x: parent.width - 5px; width: 5px; }
+            Edge { side: 4; mouse-cursor: nw-resize; x: 0px; y: 0px; width: 10px; height: 10px; }
+            Edge { side: 5; mouse-cursor: ne-resize; x: parent.width - 10px; y: 0px; width: 10px; height: 10px; }
+            Edge { side: 6; mouse-cursor: sw-resize; x: 0px; y: parent.height - 10px; width: 10px; height: 10px; }
+            Edge { side: 7; mouse-cursor: se-resize; x: parent.width - 10px; y: parent.height - 10px; width: 10px; height: 10px; }
+        }
+    }
+}

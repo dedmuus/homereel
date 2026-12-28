@@ -1,0 +1,52 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { Icon, TextButton } from "icon_button.slint";
+
+component Point {
+    in property <string> name;
+    in property <string> value;
+    // Room for the longest time, so the buttons never move.
+    min-width: 56px;
+    VerticalLayout {
+        alignment: center;
+        Text { text: root.name; color: Theme.text-idle; font-size: 12px; }
+        Text { text: root.value == "" ? "Not set" : root.value; color: root.value == "" ? Theme.text : Theme.text-bright; font-size: 14px; }
+    }
+}
+
+export component TrimStrip {
+    height: 52px;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.queue;
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 14px;
+        VerticalLayout { alignment: center; Icon { shape: Icons.trim; color: Theme.accent; } }
+        VerticalLayout { alignment: center; TextButton { text: "Set start"; enabled: Hub.trim-progress < 0; clicked => { Hub.trim-set-start(); } } }
+        Point { name: "Start"; value: Hub.trim-start-text; }
+        Point { name: "Copy starts at"; value: Hub.trim-cut-text; }
+        VerticalLayout { alignment: center; TextButton { text: "Set end"; enabled: Hub.trim-progress < 0; clicked => { Hub.trim-set-end(); } } }
+        Point { name: "End"; value: Hub.trim-end-text; }
+        Rectangle {
+            horizontal-stretch: 1;
+            if Hub.trim-progress >= 0: Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                clip: true;
+                background: Theme.recessed;
+                Rectangle {
+                    x: 0px;
+                    width: parent.width * Hub.trim-progress / 100;
+                    background: Theme.accent;
+                }
+            }
+        }
+        if Hub.trim-progress >= 0: Text { text: "Saving " + Hub.trim-progress + "%"; color: Theme.text; font-size: 13px; vertical-alignment: center; }
+        VerticalLayout { alignment: center; TextButton { text: "Save…"; primary: true; enabled: Hub.trim-ready && Hub.trim-progress < 0; clicked => { Hub.trim-save(); } } }
+        VerticalLayout { alignment: center; TextButton { text: "Cancel"; clicked => { Hub.trim-cancel(); } } }
+    }
+}

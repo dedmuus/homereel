@@ -1,0 +1,84 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { IconButton, Scroller, TextButton } from "../components/icon_button.slint";
+
+component Title inherits Text {
+    color: Theme.text-bright;
+    font-size: 18px;
+}
+
+component Note inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+component Line {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> dim;
+    min-height: root.detail == "" ? 44px : 56px;
+    Rectangle { border-radius: 6px; background: Theme.window; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 8px;
+        spacing: 4px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.title; color: root.dim ? Theme.text-idle : Theme.text-bright; font-size: 15px; overflow: elide; }
+            if root.detail != "": Text { text: root.detail; color: Theme.text-idle; font-size: 13px; overflow: elide; }
+        }
+        @children
+    }
+}
+
+export component SettingsPage {
+    page := Scroller {
+        width: 100%;
+        height: 100%;
+        content: all.preferred-height;
+        all := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: min(page.width, 820px);
+            height: self.preferred-height;
+            padding: 24px;
+            spacing: 10px;
+            Title { text: "Folders"; }
+            Note { text: "Only these folders are shown. Their subfolders become categories. Your files are never changed."; }
+            for folder in Hub.folders: Line {
+                title: folder.title;
+                detail: folder.note == "" ? folder.path : folder.path + " - " + folder.note;
+                VerticalLayout { alignment: center; IconButton { shape: Icons.home; label: "Show on homepage"; clicked => { Hub.show-folder-row(folder.id); } } }
+                VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Remove " + folder.title; clicked => { Hub.remove-folder(folder.id); } } }
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                TextButton { text: "Add folder…"; primary: true; clicked => { Hub.add-folder(); } }
+                TextButton { text: "Refresh library"; clicked => { Hub.refresh(); } }
+            }
+            Rectangle { height: 12px; }
+            Title { text: "Homepage"; }
+            Note { text: "Rows appear in this order. Empty rows are not shown."; }
+            for row[i] in Hub.row-settings: Line {
+                title: row.title;
+                dim: row.hidden;
+                VerticalLayout { alignment: center; IconButton { shape: Icons.up; label: "Move up"; enabled: i > 0; clicked => { Hub.move-row(row.id, -1); } } }
+                VerticalLayout { alignment: center; IconButton { shape: Icons.down; label: "Move down"; enabled: i < Hub.row-settings.length - 1; clicked => { Hub.move-row(row.id, 1); } } }
+                VerticalLayout { alignment: center; IconButton { shape: Icons.eye; label: "Show on homepage"; on: !row.hidden; clicked => { Hub.hide-row(row.id, !row.hidden); } } }
+                VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Remove row"; enabled: row.removable; clicked => { Hub.remove-row(row.id); } } }
+            }
+            Rectangle { height: 12px; }
+            Title { text: "FFmpeg"; }
+            Note { text: "Makes thumbnails and trims videos."; }
+            Line {
+                title: Hub.ffmpeg-found ? "Found" : "Not found";
+                detail: Hub.ffmpeg-note;
+                VerticalLayout { alignment: center; TextButton { text: "Choose folder…"; clicked => { Hub.choose-ffmpeg(); } } }
+            }
+        }
+    }
+}

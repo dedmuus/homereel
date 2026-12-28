@@ -1,0 +1,3 @@
+# Tests, and anything else started through cargo, never reach the speakers.
+[env]
+VIDEO_HUB_SILENT = "1"

@@ -1,0 +1,84 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { DialogKind, Hub } from "../hub.slint";
+import { Icon, Scroller, TextBox, TextButton } from "icon_button.slint";
+
+export component Toggle {
+    in property <string> text;
+    in-out property <bool> on;
+    callback toggled();
+    height: 28px;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checked: root.on;
+    accessible-action-default => { root.on = !root.on; root.toggled(); }
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 5px;
+                background: root.on ? Theme.accent : Theme.recessed;
+                if root.on: Icon { width: 24px; height: 24px; shape: Icons.check; color: Theme.on-accent; }
+            }
+        }
+        Text { text: root.text; color: Theme.text-item; font-size: 14px; vertical-alignment: center; }
+    }
+    TouchArea { clicked => { root.on = !root.on; root.toggled(); } }
+}
+
+export component Dialogs {
+    if Hub.dialog != DialogKind.none: Rectangle {
+        // Details and shortcuts open at once, because a key opens them.
+        opacity: 0;
+        animate opacity { duration: Hub.dialog == DialogKind.info ? 0ms : Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        init => { self.opacity = 1; }
+        background: #000000a0;
+        TouchArea { scroll-event(e) => { accept } }
+        Rectangle {
+            width: min(Hub.dialog == DialogKind.info ? 560px : 440px, root.width - 40px);
+            height: min(content.preferred-height, root.height - 40px);
+            border-radius: Theme.radius;
+            background: #232323;
+            border-width: 1px;
+            border-color: Theme.divider;
+            clip: true;
+            content := VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+                Text { text: Hub.dialog-title; color: Theme.text-bright; font-size: 18px; wrap: word-wrap; }
+                if Hub.dialog-text != "": Text { text: Hub.dialog-text; color: Theme.text-item; font-size: 14px; wrap: word-wrap; }
+                if Hub.dialog == DialogKind.name: input := TextBox {
+                    label: Hub.dialog-title;
+                    text <=> Hub.dialog-input;
+                    accepted => { Hub.dialog-done(true); }
+                    cancelled => { Hub.dialog-done(false); }
+                    init => { self.take-focus(); }
+                }
+                if Hub.dialog-lines.length > 0: lines := Scroller {
+                    height: min(self.content, root.height - 220px);
+                    content: table.preferred-height;
+                    table := VerticalLayout {
+                        width: lines.width - 12px;
+                        height: self.preferred-height;
+                        spacing: 6px;
+                        for line in Hub.dialog-lines: HorizontalLayout {
+                            spacing: 12px;
+                            Text { width: 190px; text: line.label; color: Theme.text; font-size: 14px; wrap: word-wrap; }
+                            Text { text: line.value; color: Theme.text-item; font-size: 14px; wrap: word-wrap; }
+                        }
+                    }
+                }
+                if Hub.dialog-toggle != "": Toggle { text: Hub.dialog-toggle; on <=> Hub.dialog-toggled; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    if Hub.dialog != DialogKind.info: TextButton { text: "Cancel"; clicked => { Hub.dialog-done(false); } }
+                    TextButton { text: Hub.dialog-ok; primary: true; clicked => { Hub.dialog-done(true); } }
+                }
+            }
+        }
+    }
+}

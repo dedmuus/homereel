@@ -1,0 +1,17 @@
+import { Hub } from "hub.slint";
+import "../assets/fonts/RobotoSlab-Regular.ttf";
+import { Theme } from "theme.slint";
+import { QueuePanel } from "components/queue_panel.slint";
+
+/// Holds the queue while the player is pinned.
+export component QueueWindow inherits Window {
+    callback title-dragged();
+    title: "Video Hub queue";
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.queue;
+    default-font-family: "Roboto Slab";
+    width: 340px;
+    height: 480px;
+    QueuePanel { active: Hub.pinned && Hub.queue-open; width: 100%; height: 100%; title-dragged => { root.title-dragged(); } }
+}

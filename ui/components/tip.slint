@@ -1,0 +1,75 @@
+import { Theme } from "../theme.slint";
+import { Hub, View } from "../hub.slint";
+
+/// The hover label that shows now. Each window has its own.
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> middle;
+    in-out property <length> top;
+    in-out property <length> bottom;
+}
+
+/// Put inside a button or card. Shows its name after the mouse has rested on it for a moment.
+export component HoverTip {
+    in property <string> text;
+    in property <bool> hovered;
+    in property <bool> pressed;
+    in property <duration> delay: 450ms;
+    property <bool> shown;
+    width: 100%;
+    height: 100%;
+    function hide() {
+        if root.shown {
+            root.shown = false;
+            // Another button may have shown its own by now.
+            if Tip.middle == root.absolute-position.x + root.width / 2 { Tip.text = ""; }
+        }
+    }
+    changed hovered => { if !root.hovered { root.hide(); } }
+    changed pressed => { if root.pressed { root.hide(); } }
+    changed text => { if root.shown && Tip.text != "" { Tip.text = root.text; } }
+    Timer {
+        interval: root.delay;
+        running: root.hovered && !root.pressed && !root.shown && root.text != "";
+        triggered => {
+            root.shown = true;
+            Tip.middle = root.absolute-position.x + root.width / 2;
+            Tip.top = root.absolute-position.y;
+            Tip.bottom = root.absolute-position.y + root.height;
+            Tip.text = root.text;
+        }
+    }
+}
+
+/// Draws the label over everything in its window. Clicks go through it.
+export component TipLayer {
+    // What the label belongs to moves away or is gone after any of these.
+    property <View> view: Hub.view;
+    property <string> page: Hub.page-title;
+    property <length> scroll: Hub.view == View.home ? Hub.home-scroll : Hub.grid-scroll;
+    changed view => { Tip.text = ""; }
+    changed page => { Tip.text = ""; }
+    changed scroll => { Tip.text = ""; }
+    // The mouse goes through a pinned window, so it would never leave the button.
+    property <bool> pinned: Hub.pinned;
+    changed pinned => { Tip.text = ""; }
+    if Tip.text != "" && !Hub.pinned: Rectangle {
+        x: clamp(Tip.middle - self.width / 2, 8px, max(8px, parent.width - self.width - 8px));
+        y: min(Tip.top > parent.height / 2 ? Tip.top - self.height - 8px : Tip.bottom + 6px, parent.height - self.height - 8px);
+        width: words.width + 20px;
+        height: words.height + 10px;
+        border-radius: 6px;
+        background: #0c0c0cf2;
+        border-width: 1px;
+        border-color: Theme.divider;
+        one-line := Text { visible: false; text: Tip.text; font-size: 13px; }
+        words := Text {
+            width: min(one-line.preferred-width, 480px);
+            height: self.preferred-height;
+            text: Tip.text;
+            color: Theme.text-bright;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+}

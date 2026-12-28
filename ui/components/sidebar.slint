@@ -1,0 +1,102 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub, View } from "../hub.slint";
+import { Icon, IconButton, Scroller } from "icon_button.slint";
+
+component SideRow {
+    in property <string> shape;
+    in property <string> title;
+    in property <bool> selected;
+    in property <bool> dim;
+    callback open();
+    callback menu(length, length);
+    height: 34px;
+    opacity: root.dim ? 0.45 : 1;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => { root.open(); }
+    Rectangle {
+        border-radius: 6px;
+        background: root.selected || touch.has-hover ? Theme.hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 8px;
+        spacing: 4px;
+        VerticalLayout { alignment: center; Icon { shape: root.shape; color: root.selected ? Theme.accent : Theme.icon; } }
+        Text {
+            horizontal-stretch: 1;
+            text: root.title;
+            color: root.selected ? Theme.text-bright : Theme.text-item;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.open(); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+export component Sidebar {
+    width: 220px;
+    list := Scroller {
+            x: Theme.margin;
+            y: 0px;
+            width: parent.width - self.x;
+            height: parent.height - 44px;
+            content: rows.preferred-height;
+            rows := VerticalLayout {
+                y: 0px;
+                width: list.width - 10px;
+                height: self.preferred-height;
+                spacing: 2px;
+                for item in Hub.side: Rectangle {
+                    height: item.kind == 9 ? 38px : 34px;
+                    if item.kind == 9: HorizontalLayout {
+                        width: 100%;
+                        padding-left: 10px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: item.title;
+                            color: Theme.text-idle;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            IconButton {
+                                shape: Icons.plus;
+                                label: item.id == 0 ? "Add a folder" : "New playlist";
+                                clicked => { if item.id == 0 { Hub.add-folder(); } else { Hub.new-playlist(); } }
+                            }
+                        }
+                    }
+                    if item.kind != 9: SideRow {
+                        width: 100%;
+                        shape: item.kind == 0 ? Icons.home : item.kind == 1 ? Icons.video : item.kind == 2 ? Icons.picture
+                            : item.kind == 3 ? Icons.gif : item.kind == 4 ? Icons.folder : item.kind == 6 ? Icons.wrapped : Icons.playlist;
+                        title: item.title;
+                        selected: item.selected;
+                        dim: item.dim;
+                        open => { Hub.side-open(item.kind, item.id); }
+                        menu(x, y) => { Hub.side-menu(item.kind, item.id, x, y); }
+                    }
+                }
+            }
+        }
+        SideRow {
+            x: Theme.margin;
+            y: parent.height - self.height - 8px;
+            width: parent.width - self.x - 10px;
+            shape: Icons.gear;
+            title: "Settings";
+            selected: Hub.view == View.settings;
+            open => { Hub.open-settings(); }
+        }
+}

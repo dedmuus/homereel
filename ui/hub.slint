@@ -1,0 +1,224 @@
+import { Card, FolderSetting, Header, HomeRow, InfoLine, MenuItem, QueueRow, RowSetting, SideItem,
+    WrappedBar, WrappedDay, WrappedSlide, WrappedVideo } from "models.slint";
+
+export enum View { home, library, player, settings }
+export enum Popup { none, main, audio, subtitles, playback, card, sort, playlist, add-to-playlist }
+export enum DialogKind { none, confirm, name, info }
+
+/// Everything the Rust side shows and hears about. The queue window has its own copy.
+export global Hub {
+    // ---- window ----
+    in property <View> view: home;
+    in property <string> title: "Video Hub";
+    in property <bool> maximized;
+    in property <bool> fullscreen;
+    in property <bool> sidebar-visible: true;
+    in property <bool> can-go-back;
+    in property <bool> pinned;
+    in property <int> opacity-percent: 100;
+    in property <string> notice;
+    /// The text stays while the message fades out.
+    in property <bool> notice-shown;
+    in property <string> busy;
+    /// Goes up when typing should go to the shortcuts again.
+    in property <int> focus-tick;
+    callback key(string, bool, bool, bool) -> bool;
+    callback go-back();
+    callback toggle-sidebar();
+    callback open-file();
+    callback window-drag();
+    callback window-resize(int);
+    callback minimize();
+    callback toggle-maximize();
+    callback toggle-fullscreen();
+    callback close-window();
+    callback toggle-pin();
+    /// 0 steps down, 1 returns to 100%, 2 and 3 scroll up and down.
+    callback change-opacity(int);
+    in property <bool> bars-visible: true;
+
+    // ---- sidebar ----
+    in property <[SideItem]> side;
+    callback side-open(int, int);
+    callback side-menu(int, int, length, length);
+    callback open-settings();
+    callback new-playlist();
+
+    // ---- homepage ----
+    in property <[HomeRow]> rows;
+    in property <length> home-content;
+    in-out property <length> home-scroll;
+    in property <bool> has-folders;
+    callback home-view(length, length, length);
+    callback home-row-page(int, int);
+    callback home-row-open(int);
+    callback home-card-open(int, int);
+    callback home-card-menu(int, int, length, length);
+    callback add-folder();
+
+    // ---- library page ----
+    in property <string> page-title;
+    in property <string> page-detail;
+    in property <string> page-empty;
+    in property <bool> is-playlist;
+    in property <bool> is-folder;
+    /// -1 when kinds are not kept apart.
+    in property <int> page-kind: -1;
+    in property <[int]> kind-counts: [0, 0, 0];
+    in property <bool> cover-flow;
+    in property <bool> grouped: true;
+    in property <string> sort-name;
+    in-out property <string> search;
+    in property <[Card]> cards;
+    /// The subfolders of a folder page, one row each.
+    in property <[Header]> headers;
+    in property <length> grid-content;
+    in-out property <length> grid-scroll;
+    in property <bool> drop-visible;
+    in property <length> drop-x;
+    in property <length> drop-y;
+    in property <length> drop-h;
+    in property <image> covers;
+    in property <string> cover-name;
+    in property <string> cover-detail;
+    in property <bool> cover-dim;
+    callback grid-view(length, length, length);
+    callback card-open(int);
+    callback card-menu(int, length, length);
+    callback card-drag(int, length, length);
+    callback card-drop(int);
+    callback card-remove(int);
+    callback header-open(int);
+    callback header-menu(int, length, length);
+    callback set-kind(int);
+    callback set-search(string);
+    callback set-cover-flow(bool);
+    callback toggle-grouped();
+    callback play-all();
+    callback play-random();
+    callback flow-size(length, length);
+    callback flow-press();
+    callback flow-drag(length);
+    callback flow-release();
+    callback flow-click(length);
+    callback flow-scroll(length);
+    callback flow-menu(length, length);
+
+    // ---- player ----
+    in property <bool> has-media;
+    in property <bool> playing;
+    in property <bool> loading;
+    in property <string> media-name;
+    /// 0 video, 1 image, 2 GIF
+    in property <int> media-kind;
+    in property <image> frame;
+    in property <bool> fill;
+    in property <float> position;
+    in property <string> elapsed: "-:--:--";
+    in property <string> total: "-:--:--";
+    in property <int> volume: 100;
+    in property <bool> muted;
+    in property <bool> random;
+    /// 0 off, 1 whole queue, 2 one video
+    in property <int> repeat;
+    /// Whether what is open is in the library, and in Favorites.
+    in property <bool> in-library;
+    in property <bool> liked;
+    callback play-pause();
+    callback previous();
+    callback next();
+    /// The place from 0 to 1, and whether the drag has ended.
+    callback seek(float, bool);
+    callback set-volume(int);
+    /// Changes it by this much and shows the new volume.
+    callback step-volume(int);
+    callback jump(int);
+    callback toggle-mute();
+    callback toggle-random();
+    callback cycle-repeat();
+    callback toggle-like();
+    callback open-player();
+    callback stop();
+
+    // ---- queue ----
+    in property <bool> queue-open;
+    /// Only the rows on screen.
+    in property <[QueueRow]> queue;
+    in property <int> queue-count;
+    in-out property <length> queue-scroll;
+    /// The height of the list, and how far it is scrolled.
+    callback queue-view(length, length);
+    callback toggle-queue();
+    callback queue-play(int);
+    callback queue-remove(int);
+    callback queue-move(int, int);
+    callback queue-sort();
+    callback queue-add();
+
+    // ---- trimming ----
+    in property <bool> trimming;
+    in property <float> trim-start: -1;
+    in property <float> trim-end: -1;
+    in property <string> trim-start-text;
+    in property <string> trim-end-text;
+    in property <string> trim-cut-text;
+    in property <bool> trim-ready;
+    /// -1 when nothing is being saved.
+    in property <int> trim-progress: -1;
+    callback trim-set-start();
+    callback trim-set-end();
+    callback trim-save();
+    callback trim-cancel();
+
+    // ---- menus ----
+    in property <Popup> popup: none;
+    in property <length> popup-x;
+    in property <length> popup-y;
+    in property <[MenuItem]> menu;
+    callback open-popup(Popup, length, length);
+    callback close-popup();
+    callback menu-choose(int);
+    callback menu-step(int, int);
+
+    // ---- dialogs ----
+    in property <DialogKind> dialog: none;
+    in property <string> dialog-title;
+    in property <string> dialog-text;
+    in property <string> dialog-ok: "OK";
+    in property <string> dialog-toggle;
+    in-out property <bool> dialog-toggled;
+    in-out property <string> dialog-input;
+    in property <[InfoLine]> dialog-lines;
+    callback dialog-done(bool);
+
+    // ---- Wrapped ----
+    in property <bool> wrapped-card;
+    in property <bool> wrapped-open;
+    in property <int> wrapped-year;
+    in property <[WrappedSlide]> wrapped-slides;
+    in property <int> wrapped-slide;
+    /// The most played videos, the first one with its large picture.
+    in property <[WrappedVideo]> wrapped-top;
+    in property <image> wrapped-picture;
+    in property <[WrappedBar]> wrapped-weekdays;
+    in property <[WrappedBar]> wrapped-hours;
+    in property <[WrappedDay]> wrapped-days;
+    in property <int> wrapped-weeks: 53;
+    in property <[InfoLine]> wrapped-summary;
+    callback wrapped-play();
+    callback wrapped-close();
+    callback wrapped-step(int);
+
+    // ---- settings ----
+    in property <[FolderSetting]> folders;
+    in property <[RowSetting]> row-settings;
+    in property <string> ffmpeg-note;
+    in property <bool> ffmpeg-found;
+    callback remove-folder(int);
+    callback show-folder-row(int);
+    callback refresh();
+    callback choose-ffmpeg();
+    callback move-row(int, int);
+    callback hide-row(int, bool);
+    callback remove-row(int);
+}

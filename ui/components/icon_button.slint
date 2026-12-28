@@ -1,0 +1,211 @@
+import { Theme } from "../theme.slint";
+import { HoverTip } from "tip.slint";
+
+export component Icon {
+    in property <string> shape;
+    in property <bool> filled;
+    in property <color> color: Theme.icon;
+    width: 32px;
+    height: 32px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 32;
+        viewbox-height: 32;
+        commands: root.shape;
+        stroke: root.filled ? transparent : root.color;
+        stroke-width: root.filled ? 0px : 1.6px * (root.width / 32px);
+        stroke-line-cap: round;
+        fill: root.filled ? root.color : transparent;
+    }
+}
+
+export component IconButton {
+    in property <string> shape;
+    in property <string> label;
+    /// The key that does the same.
+    in property <string> key;
+    in property <bool> filled;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    in property <color> hover-color: Theme.hover;
+    out property <bool> has-hover: touch.has-hover;
+    callback clicked();
+    width: Theme.button;
+    height: Theme.button;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.35;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-checked: root.on;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: 6px;
+        background: !touch.has-hover || !root.enabled ? transparent
+            : root.danger ? Theme.danger
+            : touch.pressed ? Theme.down : root.hover-color;
+    }
+    Icon {
+        width: 100%;
+        height: 100%;
+        shape: root.shape;
+        filled: root.filled;
+        color: root.on ? (touch.has-hover ? Theme.accent-hover : Theme.accent)
+            : touch.has-hover && root.enabled ? Theme.text-bright : Theme.icon;
+    }
+    HoverTip {
+        text: root.key == "" ? root.label : root.label + "  (" + root.key + ")";
+        hovered: touch.has-hover;
+        pressed: touch.pressed;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component TextButton {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 32px;
+    min-width: 72px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    Rectangle {
+        border-radius: 5px;
+        background: root.primary ? (touch.has-hover ? Theme.accent-hover : Theme.accent)
+            : touch.pressed ? Theme.down : touch.has-hover ? #454443 : #383736;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text {
+            text: root.text;
+            color: root.primary ? Theme.on-accent : root.on ? Theme.accent : Theme.text-bright;
+            font-size: 14px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// A box to type in.
+export component TextBox {
+    in-out property <string> text <=> input.text;
+    in property <string> hint;
+    in property <string> icon;
+    in property <string> label: root.hint;
+    callback edited(string);
+    callback accepted();
+    callback cancelled();
+    public function take-focus() {
+        input.focus();
+        input.select-all();
+    }
+    height: 32px;
+    min-width: 120px;
+    vertical-stretch: 0;
+    Rectangle {
+        border-radius: 5px;
+        background: Theme.recessed;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.text-idle : transparent;
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    HorizontalLayout {
+        padding-left: root.icon == "" ? 10px : 2px;
+        padding-right: 10px;
+        if root.icon != "": Icon { shape: root.icon; }
+        Rectangle {
+            clip: true;
+            Text {
+                visible: input.text == "";
+                width: 100%;
+                height: 100%;
+                text: root.hint;
+                color: Theme.text-idle;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                single-line: true;
+                color: Theme.text-bright;
+                font-size: 14px;
+                vertical-alignment: center;
+                selection-background-color: Theme.played;
+                selection-foreground-color: Theme.text-bright;
+                accessible-role: text-input;
+                accessible-label: root.label;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(); }
+                key-pressed(e) => {
+                    if e.text == Key.Escape {
+                        root.cancelled();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+        }
+    }
+}
+
+/// Scrolls up and down, with a thin bar at the side.
+export component Scroller {
+    in-out property <length> scroll;
+    in property <length> content;
+    out property <length> limit: max(0px, root.content - root.height);
+    callback scrolled();
+    changed scroll => { root.scrolled(); }
+    flick := Flickable {
+        interactive: false;
+        content-height: max(root.content, root.height);
+        content-y <=> root.scroll;
+        @children
+    }
+    if root.limit > 0px: Rectangle {
+        x: parent.width - 8px;
+        width: 6px;
+        bar := Rectangle {
+            property <length> room: parent.height - self.height;
+            width: 100%;
+            height: max(32px, parent.height * (root.height / root.content));
+            y: self.room * clamp(-root.scroll / root.limit, 0, 1);
+            border-radius: 3px;
+            background: drag.pressed ? Theme.text : drag.has-hover ? Theme.text-idle : #4a4a4a;
+            drag := TouchArea {
+                property <length> from;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down { self.from = self.mouse-y; }
+                }
+                moved => {
+                    root.scroll = -clamp((bar.y + self.mouse-y - self.from) / max(1px, bar.room), 0, 1) * root.limit;
+                }
+            }
+        }
+    }
+}

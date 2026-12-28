@@ -1,0 +1,72 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { HomeRow } from "../models.slint";
+import { Icon } from "icon_button.slint";
+import { VideoCard } from "video_card.slint";
+
+/// A title and one line of cards that scrolls sideways.
+export component Shelf {
+    in property <HomeRow> shelf;
+    callback title-open();
+    callback card-open(int);
+    callback card-menu(int, length, length);
+    callback page(int);
+    y: root.shelf.y;
+    height: root.shelf.h;
+    title := Rectangle {
+        x: 20px;
+        y: 0px;
+        width: words.preferred-width;
+        height: 34px;
+        accessible-role: button;
+        accessible-label: root.shelf.title;
+        accessible-action-default => { if root.shelf.opens { root.title-open(); } }
+        words := HorizontalLayout {
+            x: 0px;
+            spacing: 8px;
+            Text {
+                text: root.shelf.title;
+                color: touch.has-hover ? Theme.accent-hover : Theme.text-bright;
+                font-size: 18px;
+                vertical-alignment: center;
+            }
+            Text { text: root.shelf.detail; color: Theme.text-idle; font-size: 13px; vertical-alignment: center; }
+            if root.shelf.opens: VerticalLayout { alignment: center; Icon { width: 24px; height: 24px; shape: Icons.right; color: touch.has-hover ? Theme.accent-hover : Theme.text-idle; } }
+        }
+        touch := TouchArea {
+            enabled: root.shelf.opens;
+            mouse-cursor: root.shelf.opens ? pointer : default;
+            clicked => { root.title-open(); }
+        }
+    }
+    strip := Rectangle {
+        y: 34px;
+        height: root.shelf.h - 34px;
+        clip: true;
+        shift := Rectangle {
+            x: root.shelf.scroll;
+            width: root.shelf.content;
+            height: 100%;
+            animate x { duration: Theme.quick * 2; easing: ease-out; }
+            for card in root.shelf.cards: VideoCard {
+                card: card;
+                open => { root.card-open(card.index); }
+                menu(x, y) => { root.card-menu(card.index, x, y); }
+            }
+        }
+        for side in [-1, 1]: Rectangle {
+            property <bool> usable: side < 0 ? root.shelf.scroll < 0px : root.shelf.scroll > strip.width - root.shelf.content;
+            visible: self.usable;
+            x: side < 0 ? 0px : parent.width - self.width;
+            y: 8px;
+            width: 40px;
+            height: parent.height - 48px;
+            background: over.has-hover ? #1c1c1ce0 : #1c1c1c90;
+            Icon { shape: side < 0 ? Icons.left : Icons.right; color: Theme.text-bright; }
+            over := TouchArea { clicked => { root.page(side); } }
+            accessible-role: button;
+            accessible-label: side < 0 ? "Back" : "More";
+            accessible-action-default => { root.page(side); }
+        }
+    }
+}

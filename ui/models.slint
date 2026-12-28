@@ -1,0 +1,119 @@
+/// A video, image, or GIF as a grid, row, or Cover Flow shows it.
+export struct Card {
+    id: int,
+    index: int,
+    name: string,
+    image: image,
+    has-image: bool,
+    length: string,
+    progress: float,
+    // 0 available, 1 its drive is not connected, 2 missing
+    state: int,
+    // 0 video, 1 image, 2 GIF
+    kind: int,
+    selected: bool,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+}
+
+/// The title above a section of the grid.
+export struct Header {
+    title: string,
+    detail: string,
+    index: int,
+    opens: bool,
+    y: length,
+}
+
+export struct HomeRow {
+    title: string,
+    detail: string,
+    opens: bool,
+    index: int,
+    y: length,
+    h: length,
+    content: length,
+    scroll: length,
+    cards: [Card],
+}
+
+export struct SideItem {
+    // 0 home, 1 videos, 2 images, 3 GIFs, 4 folder, 5 playlist, 6 Wrapped, 9 heading
+    kind: int,
+    id: int,
+    title: string,
+    dim: bool,
+    selected: bool,
+}
+
+export struct QueueRow {
+    id: int,
+    index: int,
+    name: string,
+    length: string,
+    current: bool,
+    available: bool,
+}
+
+export struct MenuItem {
+    // 0 choice, 1 divider, 2 heading, 3 value with minus and plus
+    kind: int,
+    id: int,
+    text: string,
+    value: string,
+    checked: bool,
+    enabled: bool,
+}
+
+export struct FolderSetting {
+    id: int,
+    title: string,
+    path: string,
+    note: string,
+}
+
+export struct RowSetting {
+    id: int,
+    title: string,
+    hidden: bool,
+    removable: bool,
+}
+
+export struct InfoLine {
+    label: string,
+    value: string,
+}
+
+export struct WrappedSlide {
+    // 1 intro, 2 time, 3 views, 4 most played, 5 top five, 6 day, 7 streak, 8 hour, 9 folder, 10 summary
+    kind: int,
+    heading: string,
+    big: string,
+    unit: string,
+    line: string,
+    note: string,
+}
+
+export struct WrappedVideo {
+    name: string,
+    detail: string,
+    image: image,
+    has-image: bool,
+}
+
+export struct WrappedBar {
+    label: string,
+    name: string,
+    share: float,
+    strongest: bool,
+}
+
+/// One square of the year's calendar.
+export struct WrappedDay {
+    week: int,
+    weekday: int,
+    // 0 nothing, 1 to 4 from little to much
+    level: int,
+}

@@ -1,0 +1,139 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { Icon, IconButton, Scroller } from "icon_button.slint";
+
+/// The same list in the main window and in its own window.
+export component QueuePanel {
+    /// Lets the queue window be moved by its title.
+    callback title-dragged();
+    /// Only the panel that can be seen says which rows it needs.
+    in property <bool> active: true;
+    changed active => { root.report(); }
+    function report() {
+        if root.active {
+            // The current video is scrolled to even when the list is too short for that.
+            list.scroll = clamp(list.scroll, -list.limit, 0px);
+            Hub.queue-view(list.height, -list.scroll);
+        }
+    }
+    property <length> line: 30px;
+    /// The row being dragged, and where it would go.
+    property <int> held: -1;
+    property <int> target: -1;
+    property <int> chosen: -1;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.queue;
+    }
+    VerticalLayout {
+        Rectangle {
+            height: 48px;
+            TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down { root.title-dragged(); } } }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 8px;
+                VerticalLayout { alignment: center; Icon { shape: Icons.queue; color: Theme.accent; } }
+                Text { text: "Queue"; color: Theme.accent; font-size: Theme.font; vertical-alignment: center; }
+                Rectangle { }
+                VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Close the queue"; clicked => { Hub.toggle-queue(); } } }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.hover; }
+            Rectangle { x: 12px; y: parent.height - 2px; width: 100px; height: 2px; background: Theme.accent; }
+        }
+        HorizontalLayout {
+            height: Theme.button + 16px;
+            padding: 8px;
+            spacing: 4px;
+            alignment: end;
+            IconButton { shape: Icons.sort; label: "Sort by name"; clicked => { Hub.queue-sort(); } }
+            IconButton { shape: Hub.repeat == 2 ? Icons.repeat-one : Icons.repeat; label: "Repeat"; on: Hub.repeat != 0; clicked => { Hub.cycle-repeat(); } }
+            IconButton { shape: Icons.dice; label: Hub.random ? "Random is on" : "Random is off"; on: Hub.random; clicked => { Hub.toggle-random(); } }
+            IconButton {
+                shape: Icons.minus;
+                label: "Remove the chosen video";
+                enabled: root.chosen >= 0;
+                clicked => {
+                    Hub.queue-remove(root.chosen);
+                    root.chosen = -1;
+                }
+            }
+            IconButton { shape: Icons.plus; label: "Add files"; clicked => { Hub.queue-add(); } }
+        }
+        list := Scroller {
+            vertical-stretch: 1;
+            content: Hub.queue-count * root.line + 12px;
+            scroll <=> Hub.queue-scroll;
+            scrolled => { root.report(); }
+            changed limit => { root.report(); }
+            changed height => { root.report(); }
+            init => { root.report(); }
+            for item in Hub.queue: Rectangle {
+                x: 8px;
+                y: item.index * root.line;
+                width: list.width - 24px;
+                height: root.line;
+                border-radius: 5px;
+                background: root.chosen == item.id || touch.has-hover ? Theme.hover : transparent;
+                opacity: item.available ? 1 : 0.45;
+                accessible-role: list-item;
+                accessible-label: item.name;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 8px;
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: item.name;
+                        color: item.current ? Theme.accent : Theme.text-item;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: item.available ? item.length : "Not available";
+                        color: Theme.text-idle;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                }
+                touch := TouchArea {
+                    clicked => { root.chosen = item.id; }
+                    double-clicked => { Hub.queue-play(item.id); }
+                    moved => {
+                        if root.held >= 0 || abs(self.mouse-y - self.pressed-y) > 6px {
+                            root.held = item.index;
+                            root.target = clamp(round((parent.y + self.mouse-y) / root.line), 0, Hub.queue-count);
+                        }
+                    }
+                    pointer-event(e) => {
+                        if e.button == PointerEventButton.middle && e.kind == PointerEventKind.down { Hub.queue-remove(item.id); }
+                        if e.kind != PointerEventKind.move && e.kind != PointerEventKind.down && root.held >= 0 {
+                            if root.target >= 0 {
+                                // Taking the row out moves everything below it up by one.
+                                Hub.queue-move(item.id, root.target > item.index ? root.target - 1 : root.target);
+                            }
+                            root.held = -1;
+                            root.target = -1;
+                        }
+                    }
+                }
+            }
+            if root.target >= 0: Rectangle {
+                x: 8px;
+                y: root.target * root.line - 1px;
+                width: list.width - 24px;
+                height: 2px;
+                background: Theme.accent;
+            }
+            if Hub.queue-count == 0: Text {
+                y: 20px;
+                width: list.width;
+                text: "Play something, or drop files here.";
+                color: Theme.text-idle;
+                font-size: Theme.font-small;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

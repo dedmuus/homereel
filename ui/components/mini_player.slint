@@ -1,0 +1,47 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { IconButton } from "icon_button.slint";
+import { PlayButton } from "control_bar.slint";
+import { SeekBar } from "seek_bar.slint";
+
+/// Shown under the library while something is open in the player.
+export component MiniPlayer {
+    height: Theme.control-bar;
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 72px;
+                height: 40px;
+                border-radius: 4px;
+                clip: true;
+                background: black;
+                Image { width: 100%; height: 100%; source: Hub.frame; image-fit: contain; }
+                TouchArea { mouse-cursor: pointer; clicked => { Hub.open-player(); } }
+            }
+        }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.previous; filled: true; label: "Previous"; clicked => { Hub.previous(); } } }
+        VerticalLayout { alignment: center; PlayButton { } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.next; filled: true; label: "Next"; clicked => { Hub.next(); } } }
+        Rectangle {
+            width: min(260px, root.width / 4);
+            Text {
+                width: 100%;
+                text: Hub.media-name;
+                color: name.has-hover ? Theme.text-bright : Theme.text-item;
+                font-size: 14px;
+                overflow: elide;
+            }
+            name := TouchArea { mouse-cursor: pointer; clicked => { Hub.open-player(); } }
+        }
+        Text { width: 60px; text: Hub.elapsed; color: Theme.text; font-size: 13px; vertical-alignment: center; horizontal-alignment: center; }
+        VerticalLayout { horizontal-stretch: 1; alignment: center; SeekBar { enabled: Hub.media-kind == 0; } }
+        Text { width: 60px; text: Hub.total; color: Theme.text; font-size: 13px; vertical-alignment: center; horizontal-alignment: center; }
+        VerticalLayout { alignment: center; IconButton { shape: Hub.muted ? Icons.muted : Icons.volume; on: Hub.muted; label: Hub.muted ? "Turn sound on" : "Mute"; clicked => { Hub.toggle-mute(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Stop"; clicked => { Hub.stop(); } } }
+    }
+}

@@ -1,0 +1,212 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub, Popup } from "../hub.slint";
+import { Icon, IconButton, Scroller, TextBox, TextButton } from "../components/icon_button.slint";
+import { VideoCard } from "../components/video_card.slint";
+
+component Tab {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> on;
+    callback clicked();
+    height: 32px;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-checked: root.on;
+    accessible-action-default => { root.clicked(); }
+    opacity: root.count == 0 ? 0.45 : 1;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text { text: root.text; color: root.on ? Theme.accent : touch.has-hover ? Theme.text-bright : Theme.text; font-size: 15px; vertical-alignment: center; }
+        Text { text: root.count; color: Theme.text-idle; font-size: 12px; vertical-alignment: center; }
+    }
+    if root.on: Rectangle { y: parent.height - 2px; height: 2px; background: Theme.accent; }
+    touch := TouchArea { enabled: root.count > 0; clicked => { root.clicked(); } }
+}
+
+component Grid {
+    function report() { Hub.grid-view(page.width, page.height, -page.scroll); }
+    changed width => { root.report(); }
+    changed height => { root.report(); }
+    init => { root.report(); }
+    page := Scroller {
+        width: 100%;
+        height: 100%;
+        scroll <=> Hub.grid-scroll;
+        content: Hub.grid-content;
+        scrolled => { root.report(); }
+        for header in Hub.headers: Rectangle {
+            x: 20px;
+            y: header.y;
+            width: words.preferred-width;
+            height: 36px;
+            accessible-role: button;
+            accessible-label: header.title;
+            accessible-action-default => { Hub.header-open(header.index); }
+            words := HorizontalLayout {
+                x: 0px;
+                spacing: 8px;
+                Text { text: header.title; color: over.has-hover ? Theme.accent-hover : Theme.text-bright; font-size: 17px; vertical-alignment: center; }
+                Text { text: header.detail; color: Theme.text-idle; font-size: 13px; vertical-alignment: center; }
+                if header.opens: VerticalLayout { alignment: center; Icon { width: 24px; height: 24px; shape: Icons.right; color: over.has-hover ? Theme.accent-hover : Theme.text-idle; } }
+            }
+            over := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Hub.header-open(header.index); }
+                pointer-event(e) => {
+                    if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                        Hub.header-menu(header.index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
+                }
+            }
+        }
+        for card in Hub.cards: VideoCard {
+            card: card;
+            draggable: Hub.is-playlist;
+            open => { Hub.card-open(card.index); }
+            menu(x, y) => { Hub.card-menu(card.index, x, y); }
+            drag(x, y) => { Hub.card-drag(card.index, x, y); }
+            drop => { Hub.card-drop(card.index); }
+            removable: Hub.is-playlist;
+            remove => { Hub.card-remove(card.index); }
+        }
+        if Hub.drop-visible: Rectangle {
+            x: Hub.drop-x - 1px;
+            y: Hub.drop-y;
+            width: 3px;
+            height: Hub.drop-h;
+            background: Theme.accent;
+        }
+    }
+}
+
+component Flow {
+    changed width => { Hub.flow-size(self.width, self.height); }
+    changed height => { Hub.flow-size(self.width, self.height); }
+    init => { Hub.flow-size(self.width, self.height); }
+    Image { width: 100%; height: 100%; source: Hub.covers; image-fit: fill; }
+    VerticalLayout {
+        y: root.height * 0.82;
+        width: 100%;
+        height: self.preferred-height;
+        padding-left: 40px;
+        padding-right: 40px;
+        spacing: 4px;
+        Text { text: Hub.cover-name; color: Hub.cover-dim ? Theme.text-idle : Theme.text-bright; font-size: 18px; horizontal-alignment: center; overflow: elide; }
+        Text { text: Hub.cover-detail; color: Theme.text-idle; font-size: 13px; horizontal-alignment: center; overflow: elide; }
+    }
+    touch := TouchArea {
+        property <bool> moved-away;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                Hub.flow-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                self.moved-away = false;
+                Hub.flow-press();
+            }
+            if e.button == PointerEventButton.left && e.kind != PointerEventKind.down && e.kind != PointerEventKind.move {
+                if self.moved-away { Hub.flow-release(); } else { Hub.flow-click(self.mouse-x); }
+            }
+        }
+        moved => {
+            if abs(self.mouse-x - self.pressed-x) > 5px { self.moved-away = true; }
+            if self.moved-away { Hub.flow-drag(self.pressed-x - self.mouse-x); }
+        }
+        scroll-event(e) => { Hub.flow-scroll(e.delta-y + e.delta-x); accept }
+    }
+}
+
+/// Search, order, and view.
+component Tools inherits HorizontalLayout {
+    in property <length> search-width;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        TextBox {
+            width: root.search-width;
+            icon: Icons.search;
+            hint: "Search";
+            text <=> Hub.search;
+            edited(text) => { Hub.set-search(text); }
+            accepted => { Hub.set-search(self.text); }
+            cancelled => { self.text = ""; Hub.set-search(""); }
+        }
+    }
+    if !Hub.is-playlist: VerticalLayout {
+        alignment: center;
+        order := IconButton {
+            shape: Icons.sort;
+            label: "Sort by " + Hub.sort-name;
+            hover-color: Theme.panel-hover;
+            clicked => { Hub.open-popup(Popup.sort, order.absolute-position.x - 200px, order.absolute-position.y + 34px); }
+        }
+    }
+    if Hub.is-folder: VerticalLayout { alignment: center; IconButton { shape: Icons.group; label: "Group by category"; on: Hub.grouped; hover-color: Theme.panel-hover; clicked => { Hub.toggle-grouped(); } } }
+    VerticalLayout { alignment: center; IconButton { shape: Icons.grid; label: "Grid"; on: !Hub.cover-flow; hover-color: Theme.panel-hover; clicked => { Hub.set-cover-flow(false); } } }
+    VerticalLayout { alignment: center; IconButton { shape: Icons.flow; label: "Cover Flow"; on: Hub.cover-flow; hover-color: Theme.panel-hover; clicked => { Hub.set-cover-flow(true); } } }
+}
+
+export component LibraryPage {
+    /// Too narrow for all the buttons in one row.
+    property <bool> narrow: root.width < 820px;
+    VerticalLayout {
+        HorizontalLayout {
+            height: 56px;
+            padding-left: 20px;
+            padding-right: 14px;
+            spacing: 6px;
+            Text {
+                max-width: root.width * 0.3;
+                text: Hub.page-title;
+                color: Theme.text-bright;
+                font-size: Theme.font-title;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text { text: Hub.page-detail; color: Theme.text-idle; font-size: 13px; vertical-alignment: center; }
+            if Hub.page-kind >= 0: HorizontalLayout {
+                padding-left: 10px;
+                for name[i] in ["Videos", "Images", "GIFs"]: VerticalLayout {
+                    alignment: center;
+                    Tab { text: name; count: Hub.kind-counts[i]; on: Hub.page-kind == i; clicked => { Hub.set-kind(i); } }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if Hub.is-playlist: VerticalLayout { alignment: center; IconButton { shape: Icons.play; filled: true; label: "Play all"; hover-color: Theme.panel-hover; clicked => { Hub.play-all(); } } }
+            VerticalLayout { alignment: center; IconButton { shape: Icons.dice; label: "Play random"; key: "X"; hover-color: Theme.panel-hover; clicked => { Hub.play-random(); } } }
+            if Hub.is-playlist || Hub.is-folder: VerticalLayout {
+                alignment: center;
+                more := IconButton {
+                    shape: Icons.menu;
+                    label: "Options";
+                    hover-color: Theme.panel-hover;
+                    clicked => { Hub.open-popup(Popup.playlist, more.absolute-position.x, more.absolute-position.y + 34px); }
+                }
+            }
+            if !root.narrow: Tools { search-width: max(140px, min(240px, root.width * 0.22)); }
+        }
+        if root.narrow: HorizontalLayout {
+            height: 44px;
+            padding-left: 20px;
+            padding-right: 14px;
+            Tools { search-width: 240px; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if !Hub.cover-flow: Grid { width: 100%; height: 100%; }
+            if Hub.cover-flow && Hub.page-empty == "": Flow { width: 100%; height: 100%; }
+            if Hub.page-empty != "": Text {
+                width: parent.width - 80px;
+                text: Hub.page-empty;
+                color: Theme.text;
+                font-size: 16px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

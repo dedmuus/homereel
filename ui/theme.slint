@@ -1,0 +1,35 @@
+/// Every color and size comes from the owner's VLC theme.
+export global Theme {
+    out property <color> window: #1c1c1c;
+    out property <color> panel: #2b2a29;
+    out property <color> queue: #141414;
+    out property <color> recessed: #0c0c0c;
+    out property <color> accent: #f08a1c;
+    out property <color> accent-hover: #ffa038;
+    out property <color> on-accent: #221608;
+    out property <color> played: #4a2a08;
+    out property <color> text: #9a9a9a;
+    out property <color> text-idle: #7c7c7c;
+    out property <color> text-item: #b4b4b4;
+    out property <color> text-bright: #eeeeee;
+    out property <color> icon: #a0a0a0;
+    out property <color> hover: #2e2e2e;
+    out property <color> down: #3c3c3c;
+    out property <color> divider: #3a3a3a;
+    out property <color> danger: #c42b1c;
+    /// On the panel, the window's hover color would not show.
+    out property <color> panel-hover: #383736;
+
+    out property <length> font: 15px;
+    out property <length> font-small: 13px;
+    out property <length> font-title: 20px;
+    out property <length> title-bar: 40px;
+    out property <length> control-bar: 55px;
+    out property <length> margin: 10px;
+    out property <length> radius: 8px;
+    out property <length> button: 32px;
+
+    /// Zero when Windows is set to show no animations.
+    in-out property <duration> quick: 120ms;
+    out property <duration> fade: root.quick * 1.25;
+}

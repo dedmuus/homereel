@@ -1,0 +1,118 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub, Popup } from "../hub.slint";
+import { Icon, IconButton } from "icon_button.slint";
+import { HoverTip } from "tip.slint";
+import { SeekBar } from "seek_bar.slint";
+import { VolumeBar } from "volume_bar.slint";
+
+export component PlayButton {
+    width: 54px;
+    height: 28px;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: Hub.playing ? "Pause" : "Play";
+    accessible-action-default => { Hub.play-pause(); }
+    Rectangle {
+        border-radius: 5px;
+        background: Hub.playing ? (touch.has-hover ? #d0d0d0 : #b0b0b0)
+            : touch.has-hover ? Theme.accent-hover : Theme.accent;
+    }
+    Icon {
+        width: 28px;
+        height: 28px;
+        shape: Hub.playing ? Icons.pause : Icons.play;
+        filled: true;
+        color: Hub.playing ? #1e1e1e : Theme.on-accent;
+    }
+    HoverTip { text: Hub.playing ? "Pause  (Space)" : "Play  (Space)"; hovered: touch.has-hover; pressed: touch.pressed; }
+    touch := TouchArea { clicked => { Hub.play-pause(); } }
+}
+
+component Time {
+    in property <string> text;
+    width: 72px;
+    Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: 14px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+/// Left click lowers the opacity, right click returns it to 100%, and scrolling changes it by 5%.
+export component OpacityControl {
+    width: 46px;
+    height: 28px;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: "Opacity " + Hub.opacity-percent + "%";
+    accessible-action-default => { Hub.change-opacity(0); }
+    Rectangle {
+        border-radius: 6px;
+        background: touch.pressed ? Theme.down : touch.has-hover ? Theme.hover : transparent;
+    }
+    Text {
+        text: Hub.opacity-percent + "%";
+        color: Hub.opacity-percent < 100 ? Theme.accent : touch.has-hover ? Theme.text-bright : Theme.icon;
+        font-size: 13px;
+    }
+    HoverTip { text: "See-through: click to lower, right-click for 100%"; hovered: touch.has-hover; pressed: touch.pressed; }
+    touch := TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { Hub.change-opacity(0); }
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { Hub.change-opacity(1); }
+        }
+        scroll-event(e) => {
+            Hub.change-opacity(e.delta-y > 0 ? 2 : 3);
+            accept
+        }
+    }
+}
+
+/// Opens its menu above itself.
+component MenuButton inherits IconButton {
+    in property <Popup> popup;
+    on: Hub.popup == root.popup;
+    clicked => {
+        Hub.open-popup(root.popup, root.absolute-position.x + root.width, root.absolute-position.y - 8px);
+    }
+}
+
+/// Everything for playback, in the window and in fullscreen.
+export component ControlBar {
+    in property <bool> floating;
+    property <bool> video: Hub.media-kind == 0;
+    // The fullscreen bar has two more buttons.
+    property <length> room: root.width - (root.floating ? 90px : 0px);
+    // Less important buttons go first. The heart always stays.
+    property <bool> wide: root.room > 960px;
+    property <bool> medium: root.room > 860px;
+    height: Theme.control-bar;
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: root.medium ? 6px : 4px;
+        alignment: stretch;
+        VerticalLayout { alignment: center; IconButton { shape: Icons.previous; filled: true; label: "Previous"; key: "P"; clicked => { Hub.previous(); } } }
+        VerticalLayout { alignment: center; PlayButton { } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.next; filled: true; label: "Next"; key: "N"; clicked => { Hub.next(); } } }
+        Time { text: Hub.elapsed; }
+        VerticalLayout { horizontal-stretch: 1; alignment: center; SeekBar { enabled: root.video && Hub.has-media; } }
+        Time { text: Hub.total; }
+        VerticalLayout { alignment: center; IconButton { shape: Hub.muted ? Icons.muted : Icons.volume; label: Hub.muted ? "Turn sound on" : "Mute"; key: "M"; on: Hub.muted; clicked => { Hub.toggle-mute(); } } }
+        VerticalLayout { alignment: center; VolumeBar { } }
+        if root.medium: VerticalLayout { alignment: center; IconButton { shape: Icons.dice; label: Hub.random ? "Random is on" : "Random is off"; key: "X"; on: Hub.random; clicked => { Hub.toggle-random(); } } }
+        if root.wide: VerticalLayout { alignment: center; IconButton { shape: Hub.repeat == 2 ? Icons.repeat-one : Icons.repeat; label: Hub.repeat == 0 ? "Repeat is off" : Hub.repeat == 1 ? "Repeating the queue" : "Repeating this video"; key: "L"; on: Hub.repeat != 0; clicked => { Hub.cycle-repeat(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.heart; filled: Hub.liked; on: Hub.liked; label: Hub.liked ? "Remove from Favorites" : "Like: add to Favorites"; key: "Y"; enabled: Hub.in-library; clicked => { Hub.toggle-like(); } } }
+        if root.medium: VerticalLayout { alignment: center; MenuButton { shape: Icons.add-to-list; label: "Add to playlist"; popup: Popup.add-to-playlist; enabled: Hub.in-library; } }
+        VerticalLayout { alignment: center; MenuButton { shape: Icons.audio; label: "Audio track and speakers"; popup: Popup.audio; } }
+        VerticalLayout { alignment: center; MenuButton { shape: Icons.subtitles; label: "Subtitles and picture size"; popup: Popup.subtitles; } }
+        VerticalLayout { alignment: center; MenuButton { shape: Icons.settings; label: "Speed, trim, and thumbnail"; popup: Popup.playback; } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.queue; label: "Queue: what plays next"; key: "Ctrl+L"; on: Hub.queue-open; clicked => { Hub.toggle-queue(); } } }
+        if root.floating: VerticalLayout { alignment: center; OpacityControl { } }
+        if root.floating: VerticalLayout { alignment: center; IconButton { shape: Icons.pin; label: "Keep on top"; on: Hub.pinned; clicked => { Hub.toggle-pin(); } } }
+        VerticalLayout { alignment: center; IconButton { shape: Icons.fullscreen; label: "Fullscreen"; key: "F"; on: Hub.fullscreen; clicked => { Hub.toggle-fullscreen(); } } }
+    }
+}

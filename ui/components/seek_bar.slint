@@ -1,0 +1,55 @@
+import { Theme } from "../theme.slint";
+import { Hub } from "../hub.slint";
+
+export component SeekBar {
+    in property <bool> enabled: true;
+    property <float> shown: touch.pressed ? touch.wanted : Hub.position;
+    property <length> room: root.width - 8px;
+    height: 28px;
+    min-width: 80px;
+    accessible-role: slider;
+    accessible-label: "Position";
+    accessible-value: round(Hub.position * 100) + "%";
+    Rectangle {
+        border-radius: 5px;
+        clip: true;
+        background: Theme.recessed;
+        Rectangle {
+            x: 0px;
+            width: 4px + root.room * root.shown;
+            background: Theme.played;
+        }
+        if Hub.trimming && Hub.trim-start >= 0: Rectangle {
+            x: 4px + root.room * Hub.trim-start;
+            width: max(2px, root.room * ((Hub.trim-end >= 0 ? Hub.trim-end : 1) - Hub.trim-start));
+            y: 0px;
+            height: 4px;
+            background: Theme.text-bright;
+        }
+        if Hub.trimming && Hub.trim-start >= 0: Rectangle {
+            x: 3px + root.room * Hub.trim-start;
+            width: 2px;
+            background: Theme.text-bright;
+        }
+        if Hub.trimming && Hub.trim-end >= 0: Rectangle {
+            x: 3px + root.room * Hub.trim-end;
+            width: 2px;
+            background: Theme.text-bright;
+        }
+    }
+    Rectangle {
+        x: root.room * root.shown;
+        width: 8px;
+        border-radius: 3px;
+        background: touch.has-hover && root.enabled ? Theme.accent-hover : Theme.accent;
+    }
+    touch := TouchArea {
+        property <float> wanted: clamp((self.mouse-x - 4px) / max(1px, root.room), 0, 1);
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { Hub.seek(self.wanted, false); }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { Hub.seek(self.wanted, true); }
+        }
+        moved => { Hub.seek(self.wanted, false); }
+    }
+}

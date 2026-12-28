@@ -1,0 +1,133 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Icon } from "icon_button.slint";
+import { HoverTip } from "tip.slint";
+import { Card } from "../models.slint";
+
+export component VideoCard {
+    in property <Card> card;
+    in property <bool> draggable;
+    /// Shows an X while the mouse is on the card.
+    in property <bool> removable;
+    property <bool> over-x;
+    property <bool> hovered: touch.has-hover || root.over-x;
+    callback open();
+    callback menu(length, length);
+    callback drag(length, length);
+    callback drop();
+    callback remove();
+    x: root.card.x;
+    y: root.card.y;
+    width: root.card.w;
+    height: root.card.h;
+    opacity: root.card.state == 0 ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.card.name;
+    accessible-description: root.card.state == 1 ? "Its drive is not connected" : root.card.state == 2 ? "File not found" : "";
+    accessible-action-default => { root.open(); }
+    Rectangle {
+        x: -6px;
+        y: -6px;
+        width: parent.width + 12px;
+        height: parent.height + 8px;
+        border-radius: Theme.radius;
+        background: root.hovered || root.card.selected ? Theme.panel-hover : transparent;
+        border-width: root.card.selected ? 1px : 0px;
+        border-color: Theme.text-idle;
+    }
+    picture := Rectangle {
+        y: 0px;
+        height: self.width * 9 / 16;
+        border-radius: 6px;
+        clip: true;
+        background: Theme.recessed;
+        if root.card.has-image: Image {
+            width: 100%;
+            height: 100%;
+            source: root.card.image;
+            image-fit: contain;
+        }
+        if !root.card.has-image: Icon {
+            width: 48px;
+            height: 48px;
+            shape: root.card.kind == 1 ? Icons.picture : root.card.kind == 2 ? Icons.gif : Icons.video;
+            color: Theme.divider;
+        }
+        if root.card.length != "" || root.card.state != 0: Rectangle {
+            x: parent.width - self.width - 6px;
+            y: parent.height - self.height - 8px;
+            width: badge.preferred-width + 10px;
+            height: 20px;
+            border-radius: 4px;
+            background: #0c0c0cd0;
+            badge := Text {
+                text: root.card.state == 1 ? "Drive not connected" : root.card.state == 2 ? "Not found" : root.card.length;
+                color: Theme.text-bright;
+                font-size: 12px;
+            }
+        }
+        if root.card.progress > 0: Rectangle {
+            y: parent.height - 4px;
+            height: 4px;
+            background: Theme.played;
+            Rectangle {
+                x: 0px;
+                width: parent.width * root.card.progress;
+                background: Theme.accent;
+            }
+        }
+    }
+    Text {
+        x: 2px;
+        y: picture.height + 6px;
+        width: parent.width - 4px;
+        height: 22px;
+        text: root.card.name;
+        color: root.card.selected || root.hovered ? Theme.text-bright : Theme.text-item;
+        font-size: 14px;
+        overflow: elide;
+        // The whole name, which often does not fit.
+        HoverTip { text: root.card.name; hovered: touch.has-hover; pressed: touch.pressed; delay: 1s; }
+    }
+    touch := TouchArea {
+        property <bool> dragging;
+        /// Stays true until the next press, so letting go after a drag is not a click.
+        property <bool> moved-away;
+        clicked => { if !self.moved-away { root.open(); } }
+        moved => {
+            if root.draggable && (self.dragging || abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px) {
+                self.dragging = true;
+                self.moved-away = true;
+                root.drag(root.x + self.mouse-x, root.y + self.mouse-y);
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { self.moved-away = false; }
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+            if e.kind != PointerEventKind.move && e.kind != PointerEventKind.down && self.dragging {
+                self.dragging = false;
+                root.drop();
+            }
+        }
+    }
+    if root.removable: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        opacity: root.hovered && !touch.dragging ? 1 : 0;
+        background: cross.pressed ? Theme.down : cross.has-hover ? Theme.danger : #0c0c0cd0;
+        accessible-role: button;
+        accessible-label: "Remove from playlist";
+        accessible-action-default => { root.remove(); }
+        Icon { width: 24px; height: 24px; shape: Icons.close; color: Theme.text-bright; }
+        HoverTip { text: "Remove from playlist"; hovered: cross.has-hover; pressed: cross.pressed; }
+        cross := TouchArea {
+            changed has-hover => { root.over-x = self.has-hover; }
+            clicked => { root.remove(); }
+        }
+    }
+}
