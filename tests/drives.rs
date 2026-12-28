@@ -1,8 +1,8 @@
 mod common;
 
 use common::Setup;
-use video_hub::library::drives::{DriveSource, WindowsDrives};
-use video_hub::library::videos::{Query, Source, State};
+use homereel::library::drives::{DriveSource, WindowsDrives};
+use homereel::library::videos::{Query, Source, State};
 
 #[test]
 fn a_drive_can_come_back_with_another_letter() {

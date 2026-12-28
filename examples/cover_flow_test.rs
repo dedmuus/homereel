@@ -15,17 +15,17 @@ use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use homereel::cover_flow::CoverFlow;
+use homereel::cover_flow::loader::Loader;
+use homereel::cover_flow::renderer::{
+    CoverImage, CoverRenderer, FrameTimes, UPLOADS_PER_FRAME, drag_distance,
+};
+use homereel::player::PlayerEvent;
+use homereel::player::pipeline::{self, Pipeline};
+use homereel::player::video_sink::{FrameImporter, VideoSink};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, GraphicsAPI, LogicalPosition, RenderingState, Timer, TimerMode};
 use support::PlaybackStats;
-use video_hub::cover_flow::CoverFlow;
-use video_hub::cover_flow::loader::Loader;
-use video_hub::cover_flow::renderer::{
-    CoverImage, CoverRenderer, FrameTimes, UPLOADS_PER_FRAME, drag_distance,
-};
-use video_hub::player::PlayerEvent;
-use video_hub::player::pipeline::{self, Pipeline};
-use video_hub::player::video_sink::{FrameImporter, VideoSink};
 
 const COVERS: usize = 200;
 const BACKGROUND: [u8; 3] = [0x2B, 0x2A, 0x29];
@@ -42,7 +42,7 @@ slint::slint! {
         callback released();
         callback scrolled(length);
         callback key(string);
-        title: "Video Hub Cover Flow test";
+        title: "Homereel Cover Flow test";
         background: #2b2a29;
         preferred-width: 1280px;
         preferred-height: 720px;
@@ -137,7 +137,7 @@ impl State {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         size: (u32, u32),
-    ) -> video_hub::error::Result<()> {
+    ) -> homereel::error::Result<()> {
         let now = Instant::now();
         if self.flow.is_moving() {
             let last = self.last_frame.replace(now).unwrap_or(now);

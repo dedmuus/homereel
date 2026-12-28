@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use video_hub::player::queue::{Back, Entry, Queue, QueueItem, Repeat};
+use homereel::player::queue::{Back, Entry, Queue, QueueItem, Repeat};
 
 fn entry(n: i64) -> Entry {
     Entry {

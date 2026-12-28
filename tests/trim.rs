@@ -5,8 +5,8 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use common::{H264, ffmpeg, run_ffmpeg, sample};
-use video_hub::error::AppError;
-use video_hub::media::trim::{Failure, Trim, default_name, find_cut, trim};
+use homereel::error::AppError;
+use homereel::media::trim::{Failure, Trim, default_name, find_cut, trim};
 
 static GO: AtomicBool = AtomicBool::new(false);
 

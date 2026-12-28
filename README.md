@@ -1,6 +1,6 @@
-# Video Hub
+# Homereel
 
-Video Hub is a Windows desktop app for browsing and playing videos, images, and GIFs
+Homereel is a Windows desktop app for browsing and playing videos, images, and GIFs
 stored on this PC. It shows files only from the folders you choose, as a homepage, a
 thumbnail grid, or Cover Flow. It also has a built-in player, playlists, and a trim tool, and it
 works entirely offline.
@@ -14,7 +14,7 @@ works entirely offline.
 *   **Add to playlist**: A button in the player adds the current video to any playlist. On a
     playlist's page, the X on a thumbnail takes the video out. The file is not touched.
 
-The full design is in [docs/designs/video-hub.md](docs/designs/video-hub.md).
+The full design is in [docs/designs/homereel.md](docs/designs/homereel.md).
 
 ## What You Need
 
@@ -58,7 +58,7 @@ cargo build --release
 cargo run --release
 ```
 
-The built app is `target\release\video-hub.exe`. It loads GStreamer from
+The built app is `target\release\homereel.exe`. It loads GStreamer from
 `C:\gstreamer\bin`, or from `PATH`.
 
 ## Test
@@ -78,7 +78,8 @@ cargo run --release --example cover_flow_test -- "C:\path\to\video.mp4"
 
 ## Where Data Is Kept
 
-The app keeps its own files in `%LOCALAPPDATA%\VideoHub`. It never changes your original
+The app keeps its own files in `%LOCALAPPDATA%\Homereel`. It was called Video Hub at first, and
+it renames a `VideoHub` folder from then when it starts. It never changes your original
 videos, images, or GIFs. A file only leaves its folder when you choose **Move to Recycle Bin**
 in its right-click menu, and you can restore it from there.
 
@@ -89,12 +90,12 @@ in its right-click menu, and you can restore it from there.
 | `thumbs\` | Thumbnails |
 | `custom\` | Thumbnails you chose yourself |
 | `subtitles\` | Subtitle files changed into a type the player reads |
-| `video-hub.log` | Log |
+| `homereel.log` | Log |
 
-To use a different folder, set `VIDEO_HUB_DATA` before starting the app:
+To use a different folder, set `HOMEREEL_DATA` before starting the app:
 
 ```powershell
-$env:VIDEO_HUB_DATA = "D:\VideoHubData"
+$env:HOMEREEL_DATA = "D:\HomereelData"
 cargo run --release
 ```
 
@@ -122,7 +123,7 @@ cargo run --release
 | R, X | Random mode on or off (in the library, X plays the page in random order) |
 | L | Repeat this video, the queue, or nothing |
 | Ctrl+O, Ctrl+L, Ctrl+P, Ctrl+I, Ctrl+Q | Open file, queue, settings, file details, exit |
-| Y | Like (Video Hub's own) |
+| Y | Like (Homereel's own) |
 | Ctrl+Alt+P | Unpin the player, from any app |
 
 Text boxes get typed keys first. Outside the player page, the arrow keys and Enter
@@ -136,11 +137,11 @@ steps to restore an older one.
 Backups are named `library-YYYY-MM-DD.db`. One made before a change to the database's
 structure is named `library-YYYY-MM-DD-before-v<number>.db`.
 
-1.  Close Video Hub.
+1.  Close Homereel.
 2.  List the backups, newest first:
 
     ```powershell
-    $data = if ($env:VIDEO_HUB_DATA) { $env:VIDEO_HUB_DATA } else { "$env:LOCALAPPDATA\VideoHub" }
+    $data = if ($env:HOMEREEL_DATA) { $env:HOMEREEL_DATA } else { "$env:LOCALAPPDATA\Homereel" }
     Get-ChildItem "$data\backups\*.db" | Sort-Object LastWriteTime -Descending
     ```
 
@@ -161,7 +162,7 @@ structure is named `library-YYYY-MM-DD-before-v<number>.db`.
     } else { "There is no backup with that name." }
     ```
 
-4.  Start Video Hub. Changes made after the backup are not in the restored library.
+4.  Start Homereel. Changes made after the backup are not in the restored library.
 
 ## Credits
 

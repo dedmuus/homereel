@@ -85,9 +85,9 @@ struct Day {
 }
 
 impl Store {
-    /// Today on this PC's clock. Tests set `VIDEO_HUB_TODAY` to choose another day.
+    /// Today on this PC's clock. Tests set `HOMEREEL_TODAY` to choose another day.
     pub fn today(&self) -> Result<Date> {
-        let set = std::env::var("VIDEO_HUB_TODAY").ok();
+        let set = std::env::var("HOMEREEL_TODAY").ok();
         if let Some(date) = set.as_deref().and_then(Date::parse) {
             return Ok(date);
         }

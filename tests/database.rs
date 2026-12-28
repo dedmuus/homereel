@@ -1,12 +1,12 @@
 mod common;
 
 use common::Setup;
-use video_hub::error::AppError;
-use video_hub::library::db::{self, UPGRADES};
-use video_hub::library::drives::DriveSource;
-use video_hub::library::videos::{Query, Source};
-use video_hub::paths::{AppPaths, SMALL};
-use video_hub::settings::{Settings, Sort};
+use homereel::error::AppError;
+use homereel::library::db::{self, UPGRADES};
+use homereel::library::drives::DriveSource;
+use homereel::library::videos::{Query, Source};
+use homereel::paths::{AppPaths, SMALL};
+use homereel::settings::{Settings, Sort};
 
 #[test]
 fn an_older_version_is_upgraded_and_backed_up() {
@@ -93,7 +93,7 @@ fn restoring_brings_back_playlists() {
     assert!(db::open(&paths).is_err());
     db::restore(&paths).unwrap();
     assert!(old.exists() && !new.exists());
-    let store = video_hub::library::Store::open(paths, connected).unwrap();
+    let store = homereel::library::Store::open(paths, connected).unwrap();
     let videos = store.list(&Query::new(Source::Playlist(list))).unwrap();
     assert_eq!(videos[0].name, "a");
 }

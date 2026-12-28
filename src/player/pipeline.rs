@@ -258,10 +258,10 @@ impl Drop for Pipeline {
 
 /// Keeps the pitch at other speeds, and sets the volume. The app has its own volume step because
 /// the Windows sound output stops at 100%.
-/// For test runs: with `VIDEO_HUB_SILENT` set, nothing is ever sent to the speakers, whatever the
+/// For test runs: with `HOMEREEL_SILENT` set, nothing is ever sent to the speakers, whatever the
 /// volume, mute, or chosen output.
 fn silent() -> bool {
-    std::env::var_os("VIDEO_HUB_SILENT").is_some()
+    std::env::var_os("HOMEREEL_SILENT").is_some()
 }
 
 fn audio_filter() -> Result<(gst::Bin, gst::Element)> {

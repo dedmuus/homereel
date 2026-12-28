@@ -134,7 +134,7 @@ pub fn slides(w: &Wrapped) -> Vec<Slide> {
     let mut all = Vec::new();
 
     let mut intro = slide(SlideKind::Intro, "");
-    intro.line = format!("Your {} in Video Hub", w.year);
+    intro.line = format!("Your {} in Homereel", w.year);
     if let Some(from) = w.counting_from.filter(|d| *d != Date::new(w.year, 1, 1)) {
         intro.note = format!("Counting started on {} {}.", from.words(), from.year);
     }

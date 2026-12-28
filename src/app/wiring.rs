@@ -1,10 +1,10 @@
 //! Connects the interface's callbacks and the keyboard to the app.
 
+use homereel::player::tracks::TrackKind;
 use slint::ComponentHandle;
 use slint::platform::Key;
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::window::ResizeDirection;
-use video_hub::player::tracks::TrackKind;
 
 use super::{App, Page, try_now, with};
 use crate::ui::{DialogKind, Hub, Popup};

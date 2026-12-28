@@ -7,18 +7,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use homereel::error::Result;
+use homereel::library::now_ms;
+use homereel::library::scanner::Kind;
+use homereel::library::videos::{Video, compare_names};
+use homereel::platform::keep_awake;
+use homereel::player::PlayerEvent;
+use homereel::player::picture::{Picture, Pixels};
+use homereel::player::pipeline::{self, Pipeline};
+use homereel::player::queue::{Back, Entry, Queue, QueueItem, Repeat};
+use homereel::player::tracks::{Output, TrackKind};
+use homereel::player::video_sink::{FrameImporter, VideoSink};
 use slint::{ComponentHandle, Image, VecModel};
-use video_hub::error::Result;
-use video_hub::library::now_ms;
-use video_hub::library::scanner::Kind;
-use video_hub::library::videos::{Video, compare_names};
-use video_hub::platform::keep_awake;
-use video_hub::player::PlayerEvent;
-use video_hub::player::picture::{Picture, Pixels};
-use video_hub::player::pipeline::{self, Pipeline};
-use video_hub::player::queue::{Back, Entry, Queue, QueueItem, Repeat};
-use video_hub::player::tracks::{Output, TrackKind};
-use video_hub::player::video_sink::{FrameImporter, VideoSink};
 
 use super::{App, Page, clock, name_of, send};
 use crate::ui::{Hub, QueueRow};
@@ -164,7 +164,7 @@ impl Player {
         self.media.as_ref().is_some_and(|m| m.kind == Kind::Video)
     }
 
-    pub fn tracks(&self, kind: TrackKind) -> Vec<video_hub::player::tracks::Track> {
+    pub fn tracks(&self, kind: TrackKind) -> Vec<homereel::player::tracks::Track> {
         let pipeline = self.pipeline.as_ref().filter(|_| self.is_video());
         pipeline.map(|p| p.tracks(kind)).unwrap_or_default()
     }
@@ -337,7 +337,7 @@ impl App {
             }
             send(move |a| {
                 if entries.is_empty() {
-                    a.notice("Video Hub can't open that type of file");
+                    a.notice("Homereel can't open that type of file");
                 } else if add {
                     a.add_to_queue(entries);
                 } else {

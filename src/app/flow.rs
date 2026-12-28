@@ -4,15 +4,15 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use slint::ComponentHandle;
-use video_hub::cover_flow::CoverFlow;
-use video_hub::cover_flow::loader::Loader;
-use video_hub::cover_flow::renderer::{
+use homereel::cover_flow::CoverFlow;
+use homereel::cover_flow::loader::Loader;
+use homereel::cover_flow::renderer::{
     CoverImage, CoverRenderer, FrameTimes, UPLOADS_PER_FRAME, drag_distance,
 };
-use video_hub::library::scanner::Kind;
-use video_hub::media::thumbs;
-use video_hub::paths::LARGE;
+use homereel::library::scanner::Kind;
+use homereel::media::thumbs;
+use homereel::paths::LARGE;
+use slint::ComponentHandle;
 
 use super::{App, Page, clock};
 use crate::ui::Hub;

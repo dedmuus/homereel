@@ -5,12 +5,12 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use homereel::library::Store;
+use homereel::library::drives::{Drive, DriveSource};
+use homereel::library::scanner::{self, Outcome};
+use homereel::library::videos::{Query, Source, Video};
+use homereel::paths::{AppPaths, Ffmpeg, find_ffmpeg};
 use tempfile::TempDir;
-use video_hub::library::Store;
-use video_hub::library::drives::{Drive, DriveSource};
-use video_hub::library::scanner::{self, Outcome};
-use video_hub::library::videos::{Query, Source, Video};
-use video_hub::paths::{AppPaths, Ffmpeg, find_ffmpeg};
 
 /// Drives made from folders, which can be connected and removed.
 #[derive(Default)]

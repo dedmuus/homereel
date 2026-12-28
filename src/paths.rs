@@ -13,15 +13,14 @@ pub const SMALL: u32 = 480;
 pub const LARGE: u32 = 1280;
 
 impl AppPaths {
-    /// `VIDEO_HUB_DATA` if set, otherwise `%LOCALAPPDATA%\VideoHub`.
+    /// `HOMEREEL_DATA` if set, otherwise `%LOCALAPPDATA%\Homereel`.
     pub fn from_environment() -> Result<Self> {
-        let root = match std::env::var_os("VIDEO_HUB_DATA").filter(|v| !v.is_empty()) {
+        let root = match std::env::var_os("HOMEREEL_DATA").filter(|v| !v.is_empty()) {
             Some(dir) => PathBuf::from(dir),
-            None => PathBuf::from(
-                std::env::var_os("LOCALAPPDATA")
+            None => data_folder(Path::new(
+                &std::env::var_os("LOCALAPPDATA")
                     .ok_or_else(|| AppError::Io("LOCALAPPDATA is not set".into()))?,
-            )
-            .join("VideoHub"),
+            )),
         };
         Self::new(root)
     }
@@ -60,7 +59,7 @@ impl AppPaths {
     }
 
     pub fn log(&self) -> PathBuf {
-        self.root.join("video-hub.log")
+        self.root.join("homereel.log")
     }
 
     pub fn remove_images(&self, video: i64) {
@@ -68,6 +67,16 @@ impl AppPaths {
             let _ = std::fs::remove_file(file);
         }
     }
+}
+
+/// The app was called Video Hub at first. Its folder gets the new name, so the library stays.
+fn data_folder(local: &Path) -> PathBuf {
+    let (new, old) = (local.join("Homereel"), local.join("VideoHub"));
+    // In use by an open copy of the old app, for example. The next start tries again.
+    if !new.exists() && old.is_dir() && std::fs::rename(&old, &new).is_err() {
+        return old;
+    }
+    new
 }
 
 #[derive(Clone, Debug)]
@@ -88,4 +97,30 @@ pub fn find_ffmpeg(chosen: &str) -> Option<Ffmpeg> {
             ffprobe: dir.join("ffprobe.exe"),
         })
         .find(|f| f.ffmpeg.is_file() && f.ffprobe.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_old_folder_gets_the_new_name() {
+        let local = tempfile::tempdir().unwrap();
+        let (new, old) = (local.path().join("Homereel"), local.path().join("VideoHub"));
+        assert_eq!(data_folder(local.path()), new);
+
+        std::fs::create_dir(&old).unwrap();
+        std::fs::write(old.join("library.db"), "mine").unwrap();
+        let open = std::fs::File::open(old.join("library.db")).unwrap();
+        assert_eq!(data_folder(local.path()), old);
+        drop(open);
+        assert_eq!(data_folder(local.path()), new);
+        assert_eq!(std::fs::read(new.join("library.db")).unwrap(), b"mine");
+        assert!(!old.exists());
+
+        // An old folder that turns up later never replaces the new one.
+        std::fs::create_dir(&old).unwrap();
+        assert_eq!(data_folder(local.path()), new);
+        assert_eq!(std::fs::read(new.join("library.db")).unwrap(), b"mine");
+    }
 }

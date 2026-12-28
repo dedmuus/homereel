@@ -9,13 +9,13 @@ mod ui {
 
 use std::time::Instant;
 
+use homereel::error::{AppError, Result};
+use homereel::library::db;
+use homereel::paths::AppPaths;
+use homereel::platform::graphics;
+use homereel::platform::single::SingleCopy;
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use simplelog::{ConfigBuilder, LevelFilter, WriteLogger};
-use video_hub::error::{AppError, Result};
-use video_hub::library::db;
-use video_hub::paths::AppPaths;
-use video_hub::platform::graphics;
-use video_hub::platform::single::SingleCopy;
 
 const GSTREAMER: &str = r"C:\gstreamer\bin";
 
@@ -28,7 +28,7 @@ fn main() {
         log::error!("{e}");
         MessageDialog::new()
             .set_level(MessageLevel::Error)
-            .set_title("Video Hub")
+            .set_title("Homereel")
             .set_description(e.to_string())
             .show();
     }
@@ -78,7 +78,7 @@ fn start_log(paths: &AppPaths) -> Result<()> {
         .open(file)?;
     // Only this app's own lines, not those of the libraries it uses.
     let config = ConfigBuilder::new()
-        .add_filter_allow_str("video_hub")
+        .add_filter_allow_str("homereel")
         .build();
     let _ = WriteLogger::init(LevelFilter::Info, config, file);
     std::panic::set_hook(Box::new(|info| log::error!("the app stopped: {info}")));
@@ -92,7 +92,7 @@ fn offer_restore(paths: &AppPaths, problem: AppError) -> Result<()> {
     }
     let answer = MessageDialog::new()
         .set_level(MessageLevel::Warning)
-        .set_title("Video Hub")
+        .set_title("Homereel")
         .set_description(format!(
             "{problem}\n\nRestore the latest backup? The damaged library is kept as library-damaged.db."
         ))

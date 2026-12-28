@@ -4,11 +4,11 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use common::{H264, run_ffmpeg, sample};
-use video_hub::player::PlayerEvent;
-use video_hub::player::picture::Picture;
-use video_hub::player::pipeline::{self, Pipeline};
-use video_hub::player::tracks::TrackKind;
-use video_hub::player::video_sink::VideoSink;
+use homereel::player::PlayerEvent;
+use homereel::player::picture::Picture;
+use homereel::player::pipeline::{self, Pipeline};
+use homereel::player::tracks::TrackKind;
+use homereel::player::video_sink::VideoSink;
 
 const WAIT: Duration = Duration::from_secs(15);
 

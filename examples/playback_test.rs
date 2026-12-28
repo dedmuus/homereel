@@ -13,16 +13,16 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use homereel::platform::hotkeys;
+use homereel::platform::overlay::Overlay;
+use homereel::player::PlayerEvent;
+use homereel::player::pipeline::{self, Pipeline};
+use homereel::player::video_sink::{FrameImporter, VideoSink};
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::winit::window::WindowLevel;
 use slint::{ComponentHandle, GraphicsAPI, RenderingState, Timer, TimerMode};
 use support::PlaybackStats;
-use video_hub::platform::hotkeys;
-use video_hub::platform::overlay::Overlay;
-use video_hub::player::PlayerEvent;
-use video_hub::player::pipeline::{self, Pipeline};
-use video_hub::player::video_sink::{FrameImporter, VideoSink};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
 
@@ -31,7 +31,7 @@ slint::slint! {
     export component TestWindow inherits Window {
         in property <image> frame;
         callback key(string);
-        title: "Video Hub playback test";
+        title: "Homereel playback test";
         background: black;
         preferred-width: 1280px;
         preferred-height: 720px;
@@ -47,7 +47,7 @@ slint::slint! {
         }
     }
     export component UnderWindow inherits Window {
-        title: "Video Hub test: window underneath";
+        title: "Homereel test: window underneath";
         background: #00c040;
         preferred-width: 1280px;
         preferred-height: 720px;
@@ -79,7 +79,7 @@ impl Windowing {
     }
 }
 
-fn report(result: video_hub::error::Result<()>) {
+fn report(result: homereel::error::Result<()>) {
     if let Err(e) = result {
         println!("{e}");
     }

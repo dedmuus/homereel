@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::Command;
 
 use common::Setup;
-use video_hub::library::drives::DriveSource;
-use video_hub::library::videos::{Query, Source, State};
+use homereel::library::drives::DriveSource;
+use homereel::library::videos::{Query, Source, State};
 
 fn in_playlist(s: &mut Setup, name: &str) -> i64 {
     let list = s.store.create_playlist("List").unwrap();
@@ -154,7 +154,7 @@ fn a_swapped_file_loses_its_old_thumbnail() {
     s.file("one/v/a.mp4", "a");
     s.select("one/v");
     s.scan();
-    let thumb = s.paths.thumb(s.id("a"), video_hub::paths::SMALL);
+    let thumb = s.paths.thumb(s.id("a"), homereel::paths::SMALL);
     std::fs::write(&thumb, "old").unwrap();
     s.scan();
     assert!(thumb.exists());

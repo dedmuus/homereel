@@ -17,6 +17,15 @@ use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use homereel::error::{AppError, Result};
+use homereel::library::drives::WindowsDrives;
+use homereel::library::scanner::{Kind, holds};
+use homereel::library::videos::{Source, State};
+use homereel::library::{Library, LibraryEvent, Overview, home};
+use homereel::media::{MediaJobs, Prepare, Prepared};
+use homereel::paths::{AppPaths, find_ffmpeg};
+use homereel::platform::{self, hotkeys};
+use homereel::settings::Settings;
 use slint::wgpu_30::WGPUConfiguration;
 use slint::winit_030::winit::dpi::PhysicalPosition;
 use slint::winit_030::winit::event::{ElementState, MouseButton, WindowEvent};
@@ -25,15 +34,6 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{
     ComponentHandle, GraphicsAPI, Model, RenderingState, SharedString, Timer, TimerMode, VecModel,
 };
-use video_hub::error::{AppError, Result};
-use video_hub::library::drives::WindowsDrives;
-use video_hub::library::scanner::{Kind, holds};
-use video_hub::library::videos::{Source, State};
-use video_hub::library::{Library, LibraryEvent, Overview, home};
-use video_hub::media::{MediaJobs, Prepare, Prepared};
-use video_hub::paths::{AppPaths, find_ffmpeg};
-use video_hub::platform::{self, hotkeys};
-use video_hub::settings::Settings;
 
 use crate::ui::{
     DialogKind, FolderSetting, Hub, MainWindow, Popup, RowSetting, SideItem, Theme, View,
@@ -168,10 +168,10 @@ fn window_error(e: impl std::fmt::Display) -> AppError {
     AppError::Window(e.to_string())
 }
 
-/// For test runs: `VIDEO_HUB_AT=-1700,150` opens the windows there and leaves the keyboard with the
+/// For test runs: `HOMEREEL_AT=-1700,150` opens the windows there and leaves the keyboard with the
 /// program in use.
 fn test_place() -> Option<PhysicalPosition<i32>> {
-    let place = std::env::var("VIDEO_HUB_AT").ok()?;
+    let place = std::env::var("HOMEREEL_AT").ok()?;
     let (x, y) = place.split_once(',')?;
     Some(PhysicalPosition::new(x.parse().ok()?, y.parse().ok()?))
 }
@@ -559,7 +559,7 @@ impl App {
     pub fn update_title(&self) {
         let media = self.player.media.as_ref();
         let media = media.filter(|_| self.place.page == Page::Player);
-        let title = media.map_or("Video Hub", |m| &m.name);
+        let title = media.map_or("Homereel", |m| &m.name);
         self.main.global::<Hub>().set_title(title.into());
     }
 

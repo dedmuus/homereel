@@ -5,18 +5,18 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
+use homereel::error::{AppError, Result};
+use homereel::library::home::RowKind;
+use homereel::library::scanner::{Kind, holds};
+use homereel::library::videos::{Query, Source, State, Video};
+use homereel::media::{probe, thumbs, trim};
+use homereel::paths::AppPaths;
+use homereel::platform::recycle::recycle;
+use homereel::player::pipeline;
+use homereel::player::queue::Repeat;
+use homereel::player::tracks::{self, TrackKind};
+use homereel::settings::Sort;
 use slint::{ComponentHandle, VecModel};
-use video_hub::error::{AppError, Result};
-use video_hub::library::home::RowKind;
-use video_hub::library::scanner::{Kind, holds};
-use video_hub::library::videos::{Query, Source, State, Video};
-use video_hub::media::{probe, thumbs, trim};
-use video_hub::paths::AppPaths;
-use video_hub::platform::recycle::recycle;
-use video_hub::player::pipeline;
-use video_hub::player::queue::Repeat;
-use video_hub::player::tracks::{self, TrackKind};
-use video_hub::settings::Sort;
 
 use super::playback::{SPEEDS, entry};
 use super::{App, Page, clock, name_of, send};
@@ -247,7 +247,7 @@ impl App {
             ("Font", "Roboto Slab"),
         ];
         let lines = lines.map(|(label, value)| (label, value.to_string()));
-        self.show_info("About Video Hub", lines.to_vec());
+        self.show_info("About Homereel", lines.to_vec());
     }
 
     fn audio_menu(&mut self) -> Menu {

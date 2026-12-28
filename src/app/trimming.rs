@@ -5,9 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use homereel::error::AppError;
+use homereel::media::trim::{self, Cut, Failure, Trim};
 use slint::ComponentHandle;
-use video_hub::error::AppError;
-use video_hub::media::trim::{self, Cut, Failure, Trim};
 
 use super::{App, clock, send};
 use crate::ui::Hub;

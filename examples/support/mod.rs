@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use gstreamer::ClockTime;
+use homereel::player::video_sink::Frame;
 use slint::wgpu_30::{WGPUConfiguration, WGPUSettings, wgpu};
-use video_hub::player::video_sink::Frame;
 
 /// The full path, without Windows' \\?\ prefix, which is not valid in a file address.
 pub fn video_file(arg: &str) -> std::io::Result<PathBuf> {

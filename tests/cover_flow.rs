@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use video_hub::cover_flow::CoverFlow;
+use homereel::cover_flow::CoverFlow;
 
 const FRAME: Duration = Duration::from_micros(6944);
 

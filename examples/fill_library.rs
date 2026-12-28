@@ -2,7 +2,7 @@
 //!
 //! cargo run --release --example fill_library -- <empty folder> [count, default 5000]
 //!
-//! Then start the app with VIDEO_HUB_DATA set to `<folder>\data`. The files in `<folder>\videos`
+//! Then start the app with HOMEREEL_DATA set to `<folder>\data`. The files in `<folder>\videos`
 //! are stubs of a few bytes, so they cannot be played.
 
 use std::collections::BTreeMap;
@@ -11,15 +11,15 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use homereel::error::{AppError, Result};
+use homereel::library::Store;
+use homereel::library::drives::{DriveSource, WindowsDrives};
+use homereel::library::scanner::{self, Kind};
+use homereel::library::videos::Video;
+use homereel::media::probe::Details;
+use homereel::media::thumbs;
+use homereel::paths::{AppPaths, LARGE, SMALL};
 use image::{DynamicImage, Rgb, RgbImage};
-use video_hub::error::{AppError, Result};
-use video_hub::library::Store;
-use video_hub::library::drives::{DriveSource, WindowsDrives};
-use video_hub::library::scanner::{self, Kind};
-use video_hub::library::videos::Video;
-use video_hub::media::probe::Details;
-use video_hub::media::thumbs;
-use video_hub::paths::{AppPaths, LARGE, SMALL};
 
 const FOLDERS: [&str; 20] = [
     "Travel",
@@ -155,7 +155,7 @@ fn fill(folder: &Path, count: usize) -> Result<()> {
         of(Kind::Gif),
         started.elapsed().as_secs_f64()
     );
-    println!("VIDEO_HUB_DATA={}", paths.root().display());
+    println!("HOMEREEL_DATA={}", paths.root().display());
     Ok(())
 }
 
@@ -163,12 +163,15 @@ fn fill(folder: &Path, count: usize) -> Result<()> {
 fn check_target(folder: &Path) -> Result<()> {
     let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let real = std::path::absolute(Path::new(&local).join("VideoHub"))?;
-        if lower(folder).starts_with(lower(&real)) {
-            return Err(AppError::Io(format!(
-                "{} is the real library",
-                folder.display()
-            )));
+        // The second is its name from before the app was renamed.
+        for name in ["Homereel", "VideoHub"] {
+            let real = std::path::absolute(Path::new(&local).join(name))?;
+            if lower(folder).starts_with(lower(&real)) {
+                return Err(AppError::Io(format!(
+                    "{} is the real library",
+                    folder.display()
+                )));
+            }
         }
     }
     if folder.try_exists()? && std::fs::read_dir(folder)?.next().is_some() {

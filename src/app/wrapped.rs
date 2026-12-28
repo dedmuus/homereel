@@ -3,12 +3,12 @@
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use homereel::library::dates::Date;
+use homereel::library::views::Wrapped;
+use homereel::media::thumbs;
+use homereel::paths::{LARGE, SMALL};
+use homereel::wrapped::{self, Check, MIN_VIEWS};
 use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer, VecModel};
-use video_hub::library::dates::Date;
-use video_hub::library::views::Wrapped;
-use video_hub::media::thumbs;
-use video_hub::paths::{LARGE, SMALL};
-use video_hub::wrapped::{self, Check, MIN_VIEWS};
 
 use super::{App, Page, send};
 use crate::ui::{

@@ -21,8 +21,8 @@ impl SingleCopy {
         // Names cannot hold a path, so its checksum is used.
         let folder = data.to_string_lossy().to_lowercase();
         let id = blake3::hash(folder.as_bytes()).to_hex();
-        let mutex_name = HSTRING::from(format!("Local\\VideoHub-{id}"));
-        let event_name = HSTRING::from(format!("Local\\VideoHubShow-{id}"));
+        let mutex_name = HSTRING::from(format!("Local\\Homereel-{id}"));
+        let event_name = HSTRING::from(format!("Local\\HomereelShow-{id}"));
         // SAFETY: the names live through the calls, and the handles are kept or closed below.
         unsafe {
             let event = CreateEventW(None, false, false, &event_name).map_err(problem)?;

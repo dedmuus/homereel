@@ -4,9 +4,9 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use common::Setup;
-use video_hub::error::AppError;
-use video_hub::library::videos::State;
-use video_hub::platform::recycle::recycle;
+use homereel::error::AppError;
+use homereel::library::videos::State;
+use homereel::platform::recycle::recycle;
 
 /// Takes the test's own file out of the Recycle Bin again, with the note Windows keeps on it.
 fn restore(place: &Path, to: &Path) {

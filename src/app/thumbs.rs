@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 
+use homereel::media::thumbs;
+use homereel::paths::{AppPaths, SMALL};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
-use video_hub::media::thumbs;
-use video_hub::paths::{AppPaths, SMALL};
 
 /// About half a megabyte each.
 const KEPT: usize = 240;

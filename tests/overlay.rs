@@ -1,4 +1,4 @@
-use video_hub::platform::overlay::on_screen;
+use homereel::platform::overlay::on_screen;
 
 #[test]
 fn a_small_window_is_always_brought_back_to_a_screen() {

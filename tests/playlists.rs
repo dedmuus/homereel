@@ -1,7 +1,7 @@
 mod common;
 
 use common::Setup;
-use video_hub::library::videos::{Query, Source, Video};
+use homereel::library::videos::{Query, Source, Video};
 
 fn items(s: &Setup, list: i64) -> Vec<Video> {
     s.store.list(&Query::new(Source::Playlist(list))).unwrap()

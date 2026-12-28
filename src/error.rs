@@ -26,7 +26,7 @@ impl fmt::Display for AppError {
             Self::Database(why) => write!(f, "The library could not be read or saved: {why}"),
             Self::DatabaseTooNew => write!(
                 f,
-                "This library was made by a newer version of Video Hub. Nothing was changed."
+                "This library was made by a newer version of Homereel. Nothing was changed."
             ),
             Self::FfmpegMissing => write!(
                 f,
@@ -41,7 +41,7 @@ impl fmt::Display for AppError {
             Self::ShortcutTaken => write!(f, "Ctrl+Alt+P is already used by another app"),
             Self::GStreamerMissing => write!(
                 f,
-                "GStreamer was not found. Video Hub needs it in C:\\gstreamer to play videos."
+                "GStreamer was not found. Homereel needs it in C:\\gstreamer to play videos."
             ),
             Self::NoRecycleBin => write!(
                 f,

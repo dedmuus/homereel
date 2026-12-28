@@ -6,9 +6,9 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use common::{H264, Setup, ffmpeg, run_ffmpeg, sample};
-use video_hub::library::MAX_FAILURES;
-use video_hub::media::{MediaJobs, Prepare, probe, thumbs};
-use video_hub::paths::{LARGE, SMALL};
+use homereel::library::MAX_FAILURES;
+use homereel::media::{MediaJobs, Prepare, probe, thumbs};
+use homereel::paths::{LARGE, SMALL};
 
 static GO: AtomicBool = AtomicBool::new(false);
 

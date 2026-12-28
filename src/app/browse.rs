@@ -2,11 +2,11 @@
 
 use std::rc::Rc;
 
+use homereel::library::home::{self, RowKind};
+use homereel::library::scanner::Kind;
+use homereel::library::videos::{Page as Listing, Query, Source, State, Video};
+use homereel::library::watch_state;
 use slint::{ComponentHandle, Model, VecModel};
-use video_hub::library::home::{self, RowKind};
-use video_hub::library::scanner::Kind;
-use video_hub::library::videos::{Page as Listing, Query, Source, State, Video};
-use video_hub::library::watch_state;
 
 use super::{App, Page, clock, send};
 use crate::ui::{Card, Header, HomeRow, Hub};

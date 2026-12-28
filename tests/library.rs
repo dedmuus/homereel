@@ -1,9 +1,9 @@
 mod common;
 
 use common::Setup;
-use video_hub::library::home::RowKind;
-use video_hub::library::scanner::Kind;
-use video_hub::library::videos::{Query, Source, Video};
+use homereel::library::home::RowKind;
+use homereel::library::scanner::Kind;
+use homereel::library::videos::{Query, Source, Video};
 
 #[test]
 fn continue_watching_starts_at_30_seconds_and_ends_at_95_percent() {

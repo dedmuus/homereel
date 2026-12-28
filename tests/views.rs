@@ -1,11 +1,11 @@
 mod common;
 
 use common::Setup;
+use homereel::library::dates::Date;
+use homereel::library::db::{self, UPGRADES};
+use homereel::library::views::{BestDay, Streak, counts};
+use homereel::paths::AppPaths;
 use rusqlite::Connection;
-use video_hub::library::dates::Date;
-use video_hub::library::db::{self, UPGRADES};
-use video_hub::library::views::{BestDay, Streak, counts};
-use video_hub::paths::AppPaths;
 
 /// Milliseconds of a time on this PC's clock, so the tests work in any time zone.
 fn at(db: &Connection, local: &str) -> i64 {
