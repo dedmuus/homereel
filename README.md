@@ -207,6 +207,14 @@ structure is named `library-YYYY-MM-DD-before-v<number>.db`.
 
 4.  Start Homereel. Changes made after the backup are not in the restored library.
 
+## License
+
+Homereel is free software under the [GNU General Public License, version 3](LICENSE). You can use,
+share, and change it. If you share a changed version, you must share its code under the same
+license. It comes with no warranty.
+
+The parts under Credits have their own licenses.
+
 ## Credits
 
 *   **Interface design**: Inspired by [Juxtopposed](https://www.youtube.com/@juxtopposed) and the
@@ -219,8 +227,7 @@ structure is named `library-YYYY-MM-DD-before-v<number>.db`.
 *   **Font**: Roboto Slab, Copyright 2018 The Roboto Slab Project Authors
     (<https://github.com/googlefonts/robotoslab>), Apache License 2.0. The license text is in
     [assets/fonts/LICENSE.txt](assets/fonts/LICENSE.txt).
-*   **Interface toolkit**: [Slint](https://slint.dev), used under the Slint Royalty-free License
-    2.0.
+*   **Interface toolkit**: [Slint](https://slint.dev), used under GPL 3.0.
 
     [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 *   **Playback**: [GStreamer](https://gstreamer.freedesktop.org). The license texts for it
