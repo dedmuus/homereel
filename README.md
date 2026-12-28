@@ -7,6 +7,11 @@ stored on this PC. It shows files only from the folders you choose, as a homepag
 thumbnail grid, or Cover Flow. It also has a built-in player, playlists, and a trim tool, and it
 works entirely offline.
 
+**The interface design is inspired by [Juxtopposed](https://www.youtube.com/@juxtopposed)** and
+the video [I Redesigned VLC After 25 Years](https://www.youtube.com/watch?v=ERFeOgqk324).
+
+[Download the latest version](https://github.com/dedmuus/homereel/releases/latest)
+
 Flip through a folder in Cover Flow:
 
 ![Flipping through videos in Cover Flow](docs/images/cover-flow.webp)
@@ -39,7 +44,22 @@ The videos in these pictures were drawn for this page.
 
 The full design is in [docs/designs/homereel.md](docs/designs/homereel.md).
 
-## What You Need
+## Install
+
+1.  Install [GStreamer 1.28.10](https://gstreamer.freedesktop.org/data/pkg/windows/1.28.10/msvc/)
+    in `C:\gstreamer`, with the full install. The file is
+    `gstreamer-1.0-msvc-x86_64-1.28.10.exe`. Homereel plays videos with it.
+2.  Install [FFmpeg](https://ffmpeg.org/download.html). It makes the thumbnails and trims videos.
+    Add it to `PATH`, or choose its folder in Homereel's settings.
+3.  If Windows says `VCRUNTIME140.dll` is missing, install the
+    [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+4.  Download the zip from the
+    [latest release](https://github.com/dedmuus/homereel/releases/latest), unpack it, and open
+    `homereel.exe`. It is not digitally signed, so Windows may warn you the first time.
+
+The rest of this page is for building the app yourself.
+
+## What You Need to Build It
 
 | Program | Details |
 | :--- | :--- |
@@ -189,18 +209,21 @@ structure is named `library-YYYY-MM-DD-before-v<number>.db`.
 
 ## Credits
 
-*   **Look**: Based on ["VLC Redesign"](https://www.figma.com/community/file/1691465999134370980/vlc-redesign)
-    by Juxtopposed, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-    Changes: the design was rebuilt in Slint for this app, and pages that are not in the
-    original were added.
+*   **Interface design**: Inspired by [Juxtopposed](https://www.youtube.com/@juxtopposed) and the
+    video [I Redesigned VLC After 25 Years](https://www.youtube.com/watch?v=ERFeOgqk324). It is
+    based on the design file from it,
+    ["VLC Redesign"](https://www.figma.com/community/file/1691465999134370980/vlc-redesign),
+    licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: the design was
+    rebuilt in Slint for this app, and pages that are not in the original were added.
+    Juxtopposed and VideoLAN are not connected to Homereel.
 *   **Font**: Roboto Slab, Copyright 2018 The Roboto Slab Project Authors
     (<https://github.com/googlefonts/robotoslab>), Apache License 2.0. The license text is in
     [assets/fonts/LICENSE.txt](assets/fonts/LICENSE.txt).
-*   **Interface**: [Slint](https://slint.dev). The `slint` package offers a choice of
-    GPL 3.0, the Slint Royalty-free License 2.0, or the Slint Software License 3.0.
+*   **Interface toolkit**: [Slint](https://slint.dev), used under the Slint Royalty-free License
+    2.0.
+
+    [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 *   **Playback**: [GStreamer](https://gstreamer.freedesktop.org). The license texts for it
     and its plugins are in `C:\gstreamer\share\licenses`.
 *   **Thumbnails, file details, and trimming**: [FFmpeg](https://ffmpeg.org), run as a separate
     program. Its license depends on the build. `ffmpeg -L` shows it.
-
-Review these licenses before giving the app to anyone else.

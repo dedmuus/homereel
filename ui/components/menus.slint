@@ -62,7 +62,7 @@ export component Menus {
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
-                            if item.kind == 3: IconButton { shape: Icons.minus; label: "Less"; enabled: item.enabled; hover-color: Theme.divider; clicked => { Hub.menu-step(item.id, -1); } }
+                            if item.kind == 3: IconButton { shape: Icons.minus; label: "Less"; on-top: true; enabled: item.enabled; hover-color: Theme.divider; clicked => { Hub.menu-step(item.id, -1); } }
                             Text {
                                 width: item.kind == 3 ? 62px : self.preferred-width;
                                 text: item.value;
@@ -71,7 +71,7 @@ export component Menus {
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
-                            if item.kind == 3: IconButton { shape: Icons.plus; label: "More"; enabled: item.enabled; hover-color: Theme.divider; clicked => { Hub.menu-step(item.id, 1); } }
+                            if item.kind == 3: IconButton { shape: Icons.plus; label: "More"; on-top: true; enabled: item.enabled; hover-color: Theme.divider; clicked => { Hub.menu-step(item.id, 1); } }
                         }
                     }
                 }

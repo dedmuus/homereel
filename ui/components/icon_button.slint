@@ -30,6 +30,8 @@ export component IconButton {
     in property <bool> enabled: true;
     in property <bool> danger;
     in property <color> hover-color: Theme.hover;
+    /// It is part of a menu or slide that lies over the page.
+    in property <bool> on-top;
     out property <bool> has-hover: touch.has-hover;
     callback clicked();
     width: Theme.button;
@@ -64,6 +66,7 @@ export component IconButton {
         text: root.key == "" ? root.label : root.label + "  (" + root.key + ")";
         hovered: touch.has-hover;
         pressed: touch.pressed;
+        on-top: root.on-top;
     }
     touch := TouchArea {
         enabled: root.enabled;

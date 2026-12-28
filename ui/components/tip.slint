@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Hub, View } from "../hub.slint";
+import { DialogKind, Hub, Popup, View } from "../hub.slint";
 
 /// The hover label that shows now. Each window has its own.
 export global Tip {
@@ -7,6 +7,8 @@ export global Tip {
     in-out property <length> middle;
     in-out property <length> top;
     in-out property <length> bottom;
+    /// Something lies over the page.
+    out property <bool> covered: Hub.popup != Popup.none || Hub.dialog != DialogKind.none || Hub.wrapped-card || Hub.wrapped-open;
 }
 
 /// Put inside a button or card. Shows its name after the mouse has rested on it for a moment.
@@ -15,7 +17,12 @@ export component HoverTip {
     in property <bool> hovered;
     in property <bool> pressed;
     in property <duration> delay: 450ms;
+    /// It is part of what lies over the page.
+    in property <bool> on-top;
     property <bool> shown;
+    property <bool> covered: Tip.covered && !root.on-top;
+    /// The mouse was here before the page was covered, and may be elsewhere by now.
+    property <bool> stale;
     width: 100%;
     height: 100%;
     function hide() {
@@ -25,12 +32,21 @@ export component HoverTip {
             if Tip.middle == root.absolute-position.x + root.width / 2 { Tip.text = ""; }
         }
     }
-    changed hovered => { if !root.hovered { root.hide(); } }
+    changed hovered => {
+        root.stale = false;
+        if !root.hovered { root.hide(); }
+    }
+    changed covered => {
+        if root.covered {
+            root.stale = root.hovered;
+            root.hide();
+        }
+    }
     changed pressed => { if root.pressed { root.hide(); } }
     changed text => { if root.shown && Tip.text != "" { Tip.text = root.text; } }
     Timer {
         interval: root.delay;
-        running: root.hovered && !root.pressed && !root.shown && root.text != "";
+        running: root.hovered && !root.covered && !root.stale && !root.pressed && !root.shown && root.text != "";
         triggered => {
             root.shown = true;
             Tip.middle = root.absolute-position.x + root.width / 2;
@@ -50,6 +66,14 @@ export component TipLayer {
     changed view => { Tip.text = ""; }
     changed page => { Tip.text = ""; }
     changed scroll => { Tip.text = ""; }
+    property <bool> covered: Tip.covered;
+    property <bool> fullscreen: Hub.fullscreen;
+    property <bool> queue: Hub.queue-open;
+    property <bool> sidebar: Hub.sidebar-visible;
+    changed covered => { Tip.text = ""; }
+    changed fullscreen => { Tip.text = ""; }
+    changed queue => { Tip.text = ""; }
+    changed sidebar => { Tip.text = ""; }
     // The mouse goes through a pinned window, so it would never leave the button.
     property <bool> pinned: Hub.pinned;
     changed pinned => { Tip.text = ""; }
