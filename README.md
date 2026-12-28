@@ -1,9 +1,32 @@
+![Homereel: your own videos, in your own folders, never online](docs/images/hero.jpg)
+
 # Homereel
 
 Homereel is a Windows desktop app for browsing and playing videos, images, and GIFs
 stored on this PC. It shows files only from the folders you choose, as a homepage, a
 thumbnail grid, or Cover Flow. It also has a built-in player, playlists, and a trim tool, and it
 works entirely offline.
+
+Flip through a folder in Cover Flow:
+
+![Flipping through videos in Cover Flow](docs/images/cover-flow.webp)
+
+![The homepage, with rows for Continue Watching, Recently Added, and a folder](docs/images/home.jpg)
+
+<p>
+<img src="docs/images/folders.jpg" width="49%" alt="A folder page, with its subfolders as categories">
+<img src="docs/images/player.jpg" width="49%" alt="A video in fullscreen with the control bar">
+</p>
+<p>
+<img src="docs/images/trim.jpg" width="49%" alt="The trim tool, with a start and an end set">
+<img src="docs/images/pin.jpg" width="49%" alt="A see-through video pinned on top of a page of notes">
+</p>
+
+![Four slides from Wrapped: top five, most played, most active day, and longest streak](docs/images/wrap.jpg)
+
+The videos in these pictures were drawn for this page.
+
+## More Features
 
 *   **Random mode**: The dice in the player turns it on and off, and is orange while it is on.
     The dice on a page, or a folder's right-click menu, plays everything there with it on.
