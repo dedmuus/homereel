@@ -214,8 +214,7 @@ impl App {
             return true;
         }
         let pop = self.in_pop();
-        let on_page = self.place.page == Page::Player;
-        let player = pop || on_page;
+        let player = pop || self.place.page == Page::Player;
         if is(Key::Escape) {
             if hub.get_popup() != Popup::None {
                 self.close_popup();
@@ -320,12 +319,7 @@ impl App {
             'e' => self.next_frame(),
             '[' => self.set_speed((self.player.speed * 10.0 - 1.0).round().max(2.5) / 10.0),
             ']' => self.set_speed((self.player.speed * 10.0 + 1.0).round().min(40.0) / 10.0),
-            's' if self.player.media.is_some() => {
-                self.stop_player();
-                if on_page {
-                    self.back();
-                }
-            }
+            's' if self.player.media.is_some() => self.stop_player(),
             't' if self.player.media.is_some() => self.tell_time(),
             'a' | 'c' if player => self.set_fill(!self.player.fill),
             'b' => self.cycle_track(TrackKind::Audio, false),
