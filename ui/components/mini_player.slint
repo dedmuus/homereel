@@ -14,7 +14,9 @@ export component MiniPlayer {
         spacing: 8px;
         VerticalLayout {
             alignment: center;
-            Rectangle {
+            // The picture is in the player's own window then.
+            if Hub.popped: IconButton { shape: Icons.pop-in; on: true; label: "Put the video back in this window"; clicked => { Hub.pop-in(); } }
+            if !Hub.popped: Rectangle {
                 width: 72px;
                 height: 40px;
                 border-radius: 4px;

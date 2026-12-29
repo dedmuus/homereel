@@ -1,0 +1,64 @@
+import "../assets/fonts/RobotoSlab-Regular.ttf";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Hub } from "hub.slint";
+import { IconButton } from "components/icon_button.slint";
+import { TipLayer } from "components/tip.slint";
+import { ControlBar } from "components/control_bar.slint";
+import { Menus } from "components/menus.slint";
+import { Dialogs } from "components/dialogs.slint";
+import { DragArea, Edges, Notice, WindowButtons } from "components/frame.slint";
+import { PlayerPage } from "pages/player.slint";
+
+/// The player in its own window, while the main window shows the library.
+export component PopWindow inherits Window {
+    title: Hub.media-name == "" ? "Homereel" : Hub.media-name;
+    icon: @image-url("../assets/icons/app.png");
+    no-frame: true;
+    background: Theme.window;
+    default-font-family: "Roboto Slab";
+    default-font-size: Theme.font;
+    preferred-width: 960px;
+    preferred-height: 620px;
+    min-width: 520px;
+    min-height: 300px;
+    forward-focus: keys;
+
+    property <int> focus-tick: Hub.focus-tick;
+    changed focus-tick => { keys.focus(); }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            Hub.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) ? accept : reject
+        }
+        if !Hub.fullscreen: Rectangle {
+            y: 0px;
+            height: Theme.title-bar;
+            DragArea { }
+            back := IconButton { x: 10px; shape: Icons.pop-in; label: "Put back in the main window"; clicked => { Hub.pop-in(); } }
+            Text {
+                x: 50px;
+                width: max(0px, buttons.x - self.x - 12px);
+                text: Hub.media-name;
+                color: Theme.text-idle;
+                font-size: 14px;
+                overflow: elide;
+            }
+            buttons := WindowButtons { x: parent.width - self.width - 8px; width: self.preferred-width; player: true; }
+        }
+        content := Rectangle {
+            x: Hub.fullscreen ? 0px : Theme.margin;
+            y: Hub.fullscreen ? 0px : Theme.title-bar;
+            width: parent.width - 2 * self.x;
+            height: parent.height - self.y - (Hub.fullscreen ? 0px : Theme.control-bar);
+            clip: true;
+            PlayerPage { width: 100%; height: 100%; }
+        }
+        if !Hub.fullscreen: ControlBar { x: 0px; y: parent.height - self.height; width: 100%; }
+        Notice { y: content.y + 16px; room: parent.width; }
+        Menus { width: 100%; height: 100%; }
+        Dialogs { width: 100%; height: 100%; }
+        TipLayer { width: 100%; height: 100%; }
+        if !Hub.fullscreen && !Hub.maximized: Edges { width: 100%; height: 100%; }
+    }
+}

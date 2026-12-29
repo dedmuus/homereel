@@ -36,6 +36,8 @@ The videos in these pictures were drawn for this page.
 *   **Random mode**: The dice in the player turns it on and off, and is orange while it is on.
     The dice on a page, or a folder's right-click menu, plays everything there with it on.
     To keep a folder out of it, right-click the folder and tick "Leave out of random".
+*   **Pop out**: Right-click the video and choose "Pop out" to give it its own window. You can make
+    it fullscreen on another screen while you look through the library and add to its queue.
 *   **Like**: A heart adds the video that is playing to the Favorites playlist.
 *   **Wrapped**: Late in December, a few slides show what you watched this year. It is counted
     and kept on this PC.

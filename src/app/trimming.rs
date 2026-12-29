@@ -7,10 +7,8 @@ use std::time::{Duration, Instant};
 
 use homereel::error::AppError;
 use homereel::media::trim::{self, Cut, Failure, Trim};
-use slint::ComponentHandle;
 
 use super::{App, clock, send};
-use crate::ui::Hub;
 
 #[derive(Default)]
 pub struct Trimming {
@@ -105,20 +103,21 @@ impl App {
         let length = self.player.duration.as_millis().max(1) as f32;
         let share = |at: Option<i64>| at.map_or(-1.0, |at| at as f32 / length);
         let text = |at: Option<i64>| at.map(clock).unwrap_or_default().into();
-        let hub = self.main.global::<Hub>();
-        hub.set_trimming(trimming.open);
-        hub.set_trim_start(share(trimming.start));
-        hub.set_trim_end(share(trimming.end));
-        hub.set_trim_start_text(text(trimming.start));
-        hub.set_trim_end_text(text(trimming.end));
-        hub.set_trim_cut_text(match (trimming.start, trimming.cut) {
-            (Some(_), None) => "Checking…".into(),
-            (_, cut) => text(cut.map(|c| c.at)),
+        self.hubs(|hub| {
+            hub.set_trimming(trimming.open);
+            hub.set_trim_start(share(trimming.start));
+            hub.set_trim_end(share(trimming.end));
+            hub.set_trim_start_text(text(trimming.start));
+            hub.set_trim_end_text(text(trimming.end));
+            hub.set_trim_cut_text(match (trimming.start, trimming.cut) {
+                (Some(_), None) => "Checking…".into(),
+                (_, cut) => text(cut.map(|c| c.at)),
+            });
+            hub.set_trim_ready(trimming.cut.is_some() && trimming.end.is_some());
+            if trimming.save.is_none() {
+                hub.set_trim_progress(-1);
+            }
         });
-        hub.set_trim_ready(trimming.cut.is_some() && trimming.end.is_some());
-        if trimming.save.is_none() {
-            hub.set_trim_progress(-1);
-        }
     }
 
     pub fn save_trim(&mut self) {
@@ -176,13 +175,13 @@ impl App {
             cancel: cancel.clone(),
             done: done.clone(),
         });
-        self.main.global::<Hub>().set_trim_progress(0);
+        self.hubs(|h| h.set_trim_progress(0));
         std::thread::spawn(move || {
             let mut last = 0;
             let result = trim::trim(&ffmpeg, &job, &cancel, |percent| {
                 if percent != last {
                     last = percent;
-                    send(move |a| a.main.global::<Hub>().set_trim_progress(percent as i32));
+                    send(move |a| a.hubs(|h| h.set_trim_progress(percent as i32)));
                 }
             });
             done.store(true, Ordering::Relaxed);

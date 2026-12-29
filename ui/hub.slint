@@ -5,7 +5,7 @@ export enum View { home, library, player, settings }
 export enum Popup { none, main, audio, subtitles, playback, card, sort, playlist, add-to-playlist }
 export enum DialogKind { none, confirm, name, info }
 
-/// Everything the Rust side shows and hears about. The queue window has its own copy.
+/// Everything the Rust side shows and hears about. Each window has its own copy.
 export global Hub {
     // ---- window ----
     in property <View> view: home;
@@ -138,6 +138,10 @@ export global Hub {
     callback cycle-repeat();
     callback toggle-like();
     callback open-player();
+    /// The player has its own window.
+    in property <bool> popped;
+    /// Puts it back in the main window.
+    callback pop-in();
     callback stop();
 
     // ---- queue ----

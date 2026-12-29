@@ -1,7 +1,6 @@
 //! Connects the interface's callbacks and the keyboard to the app.
 
 use homereel::player::tracks::TrackKind;
-use slint::ComponentHandle;
 use slint::platform::Key;
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::window::ResizeDirection;
@@ -45,27 +44,33 @@ fn wire_window(hub: &Hub<'_>) {
     hub.on_open_file(|| with(|a| a.open_files(false)));
     hub.on_window_drag(|| {
         with(|a| {
-            a.main.window().with_winit_window(|w| w.drag_window());
+            a.used().with_winit_window(|w| w.drag_window());
         });
     });
     hub.on_window_resize(|side| {
         with(move |a| {
             if let Some(edge) = EDGES.get(side.max(0) as usize) {
-                a.main
-                    .window()
-                    .with_winit_window(|w| w.drag_resize_window(*edge));
+                a.used().with_winit_window(|w| w.drag_resize_window(*edge));
             }
         });
     });
-    hub.on_minimize(|| with(|a| a.main.window().set_minimized(true)));
+    hub.on_minimize(|| with(|a| a.used().set_minimized(true)));
     hub.on_toggle_maximize(|| {
         with(|a| {
-            let window = a.main.window();
+            let window = a.used();
             window.set_maximized(!window.is_maximized());
         });
     });
     hub.on_toggle_fullscreen(|| with(App::toggle_fullscreen));
-    hub.on_close_window(|| with(App::exit));
+    hub.on_close_window(|| {
+        with(|a| {
+            if a.in_pop() {
+                a.dismiss_pop();
+            } else {
+                a.exit();
+            }
+        });
+    });
     hub.on_toggle_pin(|| with(|a| a.set_pinned(!a.floating.pinned)));
     hub.on_change_opacity(|how| with(move |a| a.change_opacity(how)));
 }
@@ -138,7 +143,8 @@ fn wire_player(hub: &Hub<'_>) {
     hub.on_toggle_random(|| with(App::toggle_random));
     hub.on_cycle_repeat(|| with(App::cycle_repeat));
     hub.on_toggle_like(|| with(App::toggle_like));
-    hub.on_open_player(|| with(|a| a.go(Page::Player)));
+    hub.on_open_player(|| with(App::open_player));
+    hub.on_pop_in(|| with(App::pop_in));
     hub.on_stop(|| with(App::stop_player));
 
     hub.on_queue_view(|height, top| with(move |a| a.queue_view(height, top)));
@@ -180,7 +186,7 @@ impl App {
             return false;
         };
         let is = |wanted: Key| key == char::from(wanted);
-        let hub = self.main.global::<Hub>();
+        let hub = self.used_hub();
         if hub.get_dialog() != DialogKind::None {
             let used = is(Key::Escape) || is(Key::Return);
             if used {
@@ -207,18 +213,20 @@ impl App {
             }
             return true;
         }
+        let pop = self.in_pop();
+        let on_page = self.place.page == Page::Player;
+        let player = pop || on_page;
         if is(Key::Escape) {
             if hub.get_popup() != Popup::None {
                 self.close_popup();
-            } else if self.fullscreen {
+            } else if self.fullscreen && player {
                 self.set_fullscreen(false);
             } else {
                 return false;
             }
             return true;
         }
-        let player = self.place.page == Page::Player;
-        let browsing = matches!(self.place.page, Page::Home | Page::Library(..));
+        let browsing = !pop && matches!(self.place.page, Page::Home | Page::Library(..));
         let way = if is(Key::LeftArrow) || is(Key::UpArrow) {
             -1
         } else {
@@ -273,7 +281,7 @@ impl App {
             match key.to_ascii_lowercase() {
                 'o' => self.open_files(false),
                 'l' if player => self.toggle_queue(),
-                'p' => self.go(Page::Settings),
+                'p' if !pop => self.go(Page::Settings),
                 'i' if self.player.media.is_some() => self.media_details(),
                 'q' => self.exit(),
                 _ => return false,
@@ -314,7 +322,7 @@ impl App {
             ']' => self.set_speed((self.player.speed * 10.0 + 1.0).round().min(40.0) / 10.0),
             's' if self.player.media.is_some() => {
                 self.stop_player();
-                if player {
+                if on_page {
                     self.back();
                 }
             }
@@ -328,7 +336,7 @@ impl App {
             'h' => self.step_delay(TrackKind::Subtitle, 1),
             'r' => self.toggle_random(),
             'l' => self.cycle_repeat(),
-            'x' if matches!(self.place.page, Page::Library(..)) => self.play_random_page(),
+            'x' if !pop && matches!(self.place.page, Page::Library(..)) => self.play_random_page(),
             'x' => self.toggle_random(),
             'y' if self.player.media.is_some() => self.toggle_like(),
             _ => return false,

@@ -5,6 +5,7 @@ mod floating;
 mod flow;
 mod menus;
 mod playback;
+mod popout;
 mod thumbs;
 mod trimming;
 mod updating;
@@ -37,7 +38,7 @@ use slint::{
 };
 
 use crate::ui::{
-    DialogKind, FolderSetting, Hub, MainWindow, Popup, RowSetting, SideItem, Theme, View,
+    DialogKind, FolderSetting, Hub, MainWindow, PopWindow, Popup, RowSetting, SideItem, Theme, View,
 };
 pub use wiring::wire;
 
@@ -123,6 +124,12 @@ pub struct App {
     /// An update is in place, so the app opens again after it closes.
     pub restart: bool,
     pub floating: floating::Floating,
+    /// The player's own window, while it has one. The player's page is not open then.
+    pop: Option<popout::Popout>,
+    /// The owner last clicked or typed there.
+    used_pop: bool,
+    /// The open question is there.
+    dialog_pop: bool,
     pub wrapped: wrapped::State,
     pub place: Place,
     history: Vec<Place>,
@@ -240,7 +247,7 @@ pub fn run(
         main.global::<Theme>().set_quick(0);
     }
     wire(&main.global::<Hub>());
-    watch_window(&main);
+    watch_window(main.window(), false);
     watch_drawing(&main, started)?;
 
     let mut app = App {
@@ -260,6 +267,9 @@ pub fn run(
         updating: updating::Updating::default(),
         restart: false,
         floating: floating::Floating::new(),
+        pop: None,
+        used_pop: false,
+        dialog_pop: false,
         wrapped: wrapped::State::new(),
         place: Place::new(Page::Home),
         history: Vec::new(),
@@ -310,23 +320,37 @@ fn last_place(places: &mut Vec<Place>, open: bool) -> Option<Place> {
     }
 }
 
-fn watch_window(main: &MainWindow) {
+/// The main window, or the player's own.
+fn watch_window(window: &slint::Window, pop: bool) {
     let mut pointer = (i32::MIN, i32::MIN);
     let dropped = Rc::<RefCell<Vec<PathBuf>>>::default();
-    main.window().on_winit_window_event(move |_, event| {
+    window.on_winit_window_event(move |_, event| {
+        let used = match event {
+            WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
+            WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
+            WindowEvent::MouseWheel { .. } | WindowEvent::DroppedFile(_) => true,
+            _ => false,
+        };
+        if used {
+            with(move |a| a.use_window(pop));
+        }
         match event {
             WindowEvent::CloseRequested => {
-                with(App::exit);
+                with(if pop { App::dismiss_pop } else { App::exit });
                 return EventResult::PreventDefault;
             }
             WindowEvent::Moved(_)
             | WindowEvent::Resized(_)
-            | WindowEvent::ScaleFactorChanged { .. } => with(App::window_changed),
+            | WindowEvent::ScaleFactorChanged { .. } => with(move |a| a.window_changed(pop)),
             WindowEvent::CursorMoved { position, .. } => {
                 let now = (position.x as i32, position.y as i32);
                 // Windows also reports a move when only the content under the pointer changes.
                 if now != std::mem::replace(&mut pointer, now) {
-                    with(App::pointer_moved);
+                    with(move |a| {
+                        if a.pop.is_some() == pop {
+                            a.pointer_moved();
+                        }
+                    });
                 }
             }
             WindowEvent::MouseInput {
@@ -334,7 +358,7 @@ fn watch_window(main: &MainWindow) {
                 button: button @ (MouseButton::Back | MouseButton::Forward),
                 ..
             } => {
-                if *state == ElementState::Pressed {
+                if *state == ElementState::Pressed && !pop {
                     let forward = *button == MouseButton::Forward;
                     with(move |a| a.side_button(forward));
                 }
@@ -358,6 +382,23 @@ fn watch_window(main: &MainWindow) {
     });
 }
 
+/// The video is drawn just before the player's own window is.
+fn watch_pop_drawing(window: &PopWindow) -> Result<()> {
+    let draw = |state, api: &GraphicsAPI<'_>| {
+        if let (RenderingState::BeforeRendering, GraphicsAPI::WGPU30 { device, queue, .. }) =
+            (state, api)
+        {
+            try_now(|a| {
+                if a.pop.is_some() {
+                    a.draw_video(device, queue);
+                }
+            });
+        }
+    };
+    let window = window.window();
+    window.set_rendering_notifier(draw).map_err(window_error)
+}
+
 /// The video and Cover Flow are drawn just before the window is.
 fn watch_drawing(main: &MainWindow, started: Instant) -> Result<()> {
     let weak = main.as_weak();
@@ -367,7 +408,9 @@ fn watch_drawing(main: &MainWindow, started: Instant) -> Result<()> {
             RenderingState::BeforeRendering => {
                 if let GraphicsAPI::WGPU30 { device, queue, .. } = api {
                     again = try_now(|a| {
-                        a.draw_video(device, queue);
+                        if a.pop.is_none() {
+                            a.draw_video(device, queue);
+                        }
                         a.draw_covers(device, queue)
                     })
                     .unwrap_or(false);
@@ -431,7 +474,7 @@ impl App {
     }
 
     pub fn back(&mut self) {
-        let open = self.player.media.is_some();
+        let open = self.player_page_open();
         let found = last_place(&mut self.history, open);
         let in_player = self.place.page == Page::Player;
         let Some(place) = found.or_else(|| in_player.then(|| Place::new(Page::Home))) else {
@@ -445,8 +488,13 @@ impl App {
         self.show_page();
     }
 
+    /// Whether going back or forward may stop at the player.
+    fn player_page_open(&self) -> bool {
+        self.player.media.is_some() && self.pop.is_none()
+    }
+
     pub fn forward(&mut self) {
-        let open = self.player.media.is_some();
+        let open = self.player_page_open();
         let Some(place) = last_place(&mut self.future, open) else {
             return;
         };
@@ -502,7 +550,7 @@ impl App {
         });
         self.close_wrapped();
         let hub = self.main.global::<Hub>();
-        let open = self.player.media.is_some();
+        let open = self.player_page_open();
         hub.set_can_go_back(self.history.iter().any(|p| open || p.page != Page::Player));
         let source = match &self.place.page {
             Page::Library(source, _) => Some(source),
@@ -524,7 +572,9 @@ impl App {
         self.update_side();
         self.close_popup();
         self.focus_keys();
-        self.pointer_moved();
+        if self.pop.is_none() {
+            self.pointer_moved();
+        }
         if self.place.page != Page::Player {
             self.reload();
         }
@@ -920,11 +970,10 @@ impl App {
 
     // ---- files and dialogs ----
 
-    /// A system file window with the main window as its owner.
+    /// A system file window with the window in use as its owner.
     pub fn dialog(&self) -> rfd::FileDialog {
         let owned = self
-            .main
-            .window()
+            .used()
             .with_winit_window(|w| rfd::FileDialog::new().set_parent(w));
         owned.unwrap_or_default()
     }
@@ -959,10 +1008,10 @@ impl App {
             return;
         }
         // A drop on the open queue panel adds. Anywhere else plays.
-        let window = self.main.window();
+        let window = self.used();
         let (at, size) = (window.position(), window.size());
         let panel = at.x + size.width as i32 - (360.0 * window.scale_factor()) as i32;
-        let add = self.place.page == Page::Player
+        let add = (self.place.page == Page::Player || self.in_pop())
             && self.queue_open
             && !self.floating.pinned
             && platform::pointer().0 >= panel;
@@ -972,7 +1021,9 @@ impl App {
     fn open_dialog(&mut self, kind: DialogKind, title: &str, text: &str, ok: &str) {
         self.close_wrapped();
         self.close_popup();
-        let hub = self.main.global::<Hub>();
+        self.hubs(|h| h.set_dialog(DialogKind::None));
+        self.dialog_pop = self.in_pop();
+        let hub = self.dialog_hub();
         hub.set_dialog_title(title.into());
         hub.set_dialog_text(text.into());
         hub.set_dialog_ok(ok.into());
@@ -1002,11 +1053,11 @@ impl App {
         then: impl FnOnce(&mut App, bool) + 'static,
     ) {
         self.open_dialog(DialogKind::Confirm, title, text, ok);
-        let hub = self.main.global::<Hub>();
+        let hub = self.dialog_hub();
         hub.set_dialog_toggle(label.into());
         hub.set_dialog_toggled(on);
         self.answer = Some(Box::new(move |a| {
-            let on = a.main.global::<Hub>().get_dialog_toggled();
+            let on = a.dialog_hub().get_dialog_toggled();
             then(a, on);
         }));
         self.focus_keys();
@@ -1019,11 +1070,11 @@ impl App {
         ok: &str,
         then: impl FnOnce(&mut App, String) + 'static,
     ) {
-        self.main.global::<Hub>().set_dialog_input(initial.into());
+        self.used_hub().set_dialog_input(initial.into());
         // The text box takes the keyboard by itself.
         self.open_dialog(DialogKind::Name, title, "", ok);
         self.answer = Some(Box::new(move |a| {
-            let name = a.main.global::<Hub>().get_dialog_input();
+            let name = a.dialog_hub().get_dialog_input();
             if !name.trim().is_empty() {
                 then(a, name.trim().to_string());
             }
@@ -1037,13 +1088,13 @@ impl App {
             value: value.into(),
         });
         let lines = Rc::new(VecModel::from_iter(lines));
-        self.main.global::<Hub>().set_dialog_lines(lines.into());
+        self.dialog_hub().set_dialog_lines(lines.into());
         self.focus_keys();
     }
 
     pub fn dialog_done(&mut self, accept: bool) {
         let answer = self.answer.take();
-        self.main.global::<Hub>().set_dialog(DialogKind::None);
+        self.hubs(|h| h.set_dialog(DialogKind::None));
         self.focus_keys();
         if accept && let Some(answer) = answer {
             answer(self);
@@ -1052,7 +1103,7 @@ impl App {
 
     /// Makes typing go to the shortcuts again.
     pub fn focus_keys(&self) {
-        let hub = self.main.global::<Hub>();
+        let hub = self.used_hub();
         hub.set_focus_tick(hub.get_focus_tick().wrapping_add(1));
     }
 
@@ -1069,21 +1120,27 @@ impl App {
         if let Some(overlay) = self.overlay() {
             overlay.set_fullscreen(on);
         }
-        self.main.window().set_fullscreen(on);
-        self.hubs(|h| h.set_fullscreen(on));
+        self.screen().set_fullscreen(on);
+        self.player_hubs(|h| h.set_fullscreen(on));
         self.pointer_moved();
         self.place_windows();
     }
 
     pub fn toggle_fullscreen(&mut self) {
-        if self.place.page == Page::Player {
+        if self.place.page == Page::Player || self.in_pop() {
             self.set_fullscreen(!self.fullscreen);
         }
     }
 
-    fn window_changed(&mut self) {
-        let maximized = self.main.window().is_maximized();
-        self.main.global::<Hub>().set_maximized(maximized);
+    fn window_changed(&mut self, pop: bool) {
+        if !pop {
+            let maximized = self.main.window().is_maximized();
+            self.main.global::<Hub>().set_maximized(maximized);
+        } else if self.pop.is_some() {
+            let maximized = self.screen().is_maximized();
+            self.screen_hub().set_maximized(maximized);
+            self.note_pop_place();
+        }
         self.place_windows();
     }
 
@@ -1091,13 +1148,13 @@ impl App {
         self.pointer_at = Instant::now();
         self.hide_pointer(false);
         let visible = !self.only_pill();
-        self.main.global::<Hub>().set_bars_visible(visible);
+        self.screen_hub().set_bars_visible(visible);
     }
 
     /// Slint changes the pointer only when the mouse does something, and a still one does not.
     fn hide_pointer(&mut self, hide: bool) {
         if std::mem::replace(&mut self.pointer_hidden, hide) != hide {
-            let window = self.main.window();
+            let window = self.screen();
             window.with_winit_window(|w| w.set_cursor_visible(!hide));
         }
     }
@@ -1118,7 +1175,9 @@ impl App {
 
     /// Shows a short message.
     pub fn notice(&mut self, text: impl ToString) {
-        let hub = self.main.global::<Hub>();
+        // A message in the other window goes at once.
+        self.hubs(|h| h.set_notice_shown(false));
+        let hub = self.used_hub();
         hub.set_notice(text.to_string().into());
         hub.set_notice_shown(true);
         self.notice_until = Some(Instant::now() + NOTICE_TIME);
@@ -1128,14 +1187,14 @@ impl App {
     fn tick(&mut self) {
         self.player_tick();
         self.tick_wrapped();
-        let hub = self.main.global::<Hub>();
         if self
             .notice_until
             .is_some_and(|until| Instant::now() > until)
         {
             self.notice_until = None;
-            hub.set_notice_shown(false);
+            self.hubs(|h| h.set_notice_shown(false));
         }
+        let hub = self.screen_hub();
         let still = self.fullscreen
             && hub.get_popup() == Popup::None
             && hub.get_dialog() == DialogKind::None

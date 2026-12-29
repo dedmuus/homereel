@@ -18,6 +18,8 @@ pub struct Settings {
     pub sidebar_visible: bool,
     /// Where the owner put the pill, in pixels across all screens.
     pub pill_at: Option<(i32, i32)>,
+    /// The place and size of the player's own window, in pixels across all screens.
+    pub pop_at: Option<(i32, i32, u32, u32)>,
     pub ffmpeg_dir: String,
     /// Folders that random mode leaves out, with everything below them.
     pub random_left_out: Vec<Place>,
@@ -86,6 +88,7 @@ impl Settings {
                 let (x, y) = v.split_once(',')?;
                 Some((x.parse().ok()?, y.parse().ok()?))
             }),
+            pop_at: get("pop_at")?.and_then(|v| serde_json::from_str(&v).ok()),
             ffmpeg_dir: get("ffmpeg_dir")?.unwrap_or_default(),
             random_left_out: get("random_left_out")?
                 .and_then(|v| serde_json::from_str(&v).ok())
@@ -118,6 +121,7 @@ impl Settings {
                 self.pill_at
                     .map_or(String::new(), |(x, y)| format!("{x},{y}")),
             ),
+            ("pop_at", serde_json::json!(self.pop_at).to_string()),
             ("ffmpeg_dir", self.ffmpeg_dir.clone()),
             ("update_check", self.update_check.to_string()),
             ("wrapped_day", self.wrapped_day.clone()),

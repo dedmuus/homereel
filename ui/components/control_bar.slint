@@ -89,6 +89,8 @@ export component ControlBar {
     // Less important buttons go first. The heart always stays.
     property <bool> wide: root.room > 960px;
     property <bool> medium: root.room > 860px;
+    // Only the player's own window can be narrower than this.
+    property <bool> small: root.room < 720px;
     height: Theme.control-bar;
     HorizontalLayout {
         padding-left: 18px;
@@ -100,15 +102,15 @@ export component ControlBar {
         VerticalLayout { alignment: center; IconButton { shape: Icons.next; filled: true; label: "Next"; key: "N"; clicked => { Hub.next(); } } }
         Time { text: Hub.elapsed; }
         VerticalLayout { horizontal-stretch: 1; alignment: center; SeekBar { enabled: root.video && Hub.has-media; } }
-        Time { text: Hub.total; }
+        if !root.small: Time { text: Hub.total; }
         VerticalLayout { alignment: center; IconButton { shape: Hub.muted ? Icons.muted : Icons.volume; label: Hub.muted ? "Turn sound on" : "Mute"; key: "M"; on: Hub.muted; clicked => { Hub.toggle-mute(); } } }
-        VerticalLayout { alignment: center; VolumeBar { } }
+        if !root.small: VerticalLayout { alignment: center; VolumeBar { } }
         if root.medium: VerticalLayout { alignment: center; IconButton { shape: Icons.dice; label: Hub.random ? "Random is on" : "Random is off"; key: "X"; on: Hub.random; clicked => { Hub.toggle-random(); } } }
         if root.wide: VerticalLayout { alignment: center; IconButton { shape: Hub.repeat == 2 ? Icons.repeat-one : Icons.repeat; label: Hub.repeat == 0 ? "Repeat is off" : Hub.repeat == 1 ? "Repeating the queue" : "Repeating this video"; key: "L"; on: Hub.repeat != 0; clicked => { Hub.cycle-repeat(); } } }
         VerticalLayout { alignment: center; IconButton { shape: Icons.heart; filled: Hub.liked; on: Hub.liked; label: Hub.liked ? "Remove from Favorites" : "Like: add to Favorites"; key: "Y"; enabled: Hub.in-library; clicked => { Hub.toggle-like(); } } }
         if root.medium: VerticalLayout { alignment: center; MenuButton { shape: Icons.add-to-list; label: "Add to playlist"; popup: Popup.add-to-playlist; enabled: Hub.in-library; } }
-        VerticalLayout { alignment: center; MenuButton { shape: Icons.audio; label: "Audio track and speakers"; popup: Popup.audio; } }
-        VerticalLayout { alignment: center; MenuButton { shape: Icons.subtitles; label: "Subtitles and picture size"; popup: Popup.subtitles; } }
+        if !root.small: VerticalLayout { alignment: center; MenuButton { shape: Icons.audio; label: "Audio track and speakers"; popup: Popup.audio; } }
+        if !root.small: VerticalLayout { alignment: center; MenuButton { shape: Icons.subtitles; label: "Subtitles and picture size"; popup: Popup.subtitles; } }
         VerticalLayout { alignment: center; MenuButton { shape: Icons.settings; label: "Speed, trim, and thumbnail"; popup: Popup.playback; } }
         VerticalLayout { alignment: center; IconButton { shape: Icons.queue; label: "Queue: what plays next"; key: "Ctrl+L"; on: Hub.queue-open; clicked => { Hub.toggle-queue(); } } }
         if root.floating: VerticalLayout { alignment: center; OpacityControl { } }

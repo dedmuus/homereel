@@ -119,6 +119,19 @@ impl App {
     /// Changes the same value in every window, because each has its own copy.
     pub fn hubs(&self, change: impl Fn(&Hub<'_>)) {
         change(&self.main.global::<Hub>());
+        if let Some(pop) = &self.pop {
+            change(&pop.window.global::<Hub>());
+        }
+        self.small_hubs(change);
+    }
+
+    /// For what only the window with the video and its small windows show.
+    pub fn player_hubs(&self, change: impl Fn(&Hub<'_>)) {
+        change(&self.screen_hub());
+        self.small_hubs(change);
+    }
+
+    fn small_hubs(&self, change: impl Fn(&Hub<'_>)) {
         if let Some(w) = &self.floating.windows {
             change(&w.controls.window.global::<Hub>());
             change(&w.pill.window.global::<Hub>());
@@ -126,12 +139,17 @@ impl App {
         }
     }
 
+    /// For the window with the video.
     pub fn overlay(&mut self) -> Option<&mut Overlay> {
-        if self.floating.overlay.is_none() {
-            let made = hwnd(self.main.window()).map(Overlay::attach);
-            self.floating.overlay = made.and_then(|o| o.inspect_err(|e| log::error!("{e}")).ok());
+        let (window, overlay) = match &mut self.pop {
+            Some(pop) => (pop.window.window(), &mut pop.overlay),
+            None => (self.main.window(), &mut self.floating.overlay),
+        };
+        if overlay.is_none() {
+            let made = hwnd(window).map(Overlay::attach);
+            *overlay = made.and_then(|o| o.inspect_err(|e| log::error!("{e}")).ok());
         }
-        self.floating.overlay.as_mut()
+        overlay.as_mut()
     }
 
     /// 0 steps down, 1 returns to 100%, 2 and 3 scroll up and down.
@@ -175,10 +193,10 @@ impl App {
         } else {
             WindowLevel::Normal
         };
-        let window = self.main.window();
+        let window = self.screen();
         window.with_winit_window(|w| w.set_window_level(level));
         let changed = self.overlay().map(|o| o.set_click_through(on));
-        self.hubs(|h| h.set_pinned(on));
+        self.player_hubs(|h| h.set_pinned(on));
         self.report(changed);
         self.place_windows();
         self.pointer_moved();
@@ -232,7 +250,7 @@ impl App {
             h.set_queue_open(open);
             h.set_opacity_percent(opacity);
         });
-        if self.place.page == Page::Player {
+        if self.place.page == Page::Player || self.pop.is_some() {
             self.set_pinned(true);
         }
     }
@@ -240,7 +258,8 @@ impl App {
     /// Shows the right small windows and keeps them on the main one.
     pub fn place_windows(&mut self) {
         let (pinned, fullscreen) = (self.floating.pinned, self.fullscreen);
-        let window = self.main.window();
+        let window = self.screen();
+        let hidden = window.is_minimized();
         let (at, size, scale) = (window.position(), window.size(), window.scale_factor());
         let screen = window.with_winit_window(|w| {
             let screen = w.current_monitor()?;
@@ -249,7 +268,7 @@ impl App {
         let Some(windows) = &mut self.floating.windows else {
             return;
         };
-        if !pinned || window.is_minimized() {
+        if !pinned || hidden {
             windows.controls.hide();
             windows.pill.hide();
             windows.queue.hide();

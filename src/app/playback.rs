@@ -204,13 +204,10 @@ impl Player {
 impl App {
     /// Loads GStreamer on its own thread, because it takes a moment.
     pub fn start_player(&mut self) {
-        let window = self.main.as_weak();
         let generation = self.player.generation.clone();
         std::thread::spawn(move || {
             let made = pipeline::init().and_then(|()| {
-                let sink = VideoSink::new(move || {
-                    let _ = window.upgrade_in_event_loop(|w| w.window().request_redraw());
-                })?;
+                let sink = VideoSink::new(|| send(|a| a.screen().request_redraw()))?;
                 let pipeline = Pipeline::new(&sink, move |event| {
                     let about = generation.load(Ordering::SeqCst);
                     send(move |a| a.player_event(about, event));
@@ -257,7 +254,7 @@ impl App {
         self.player.playing = true;
         self.scroll_queue();
         self.open_current();
-        self.go(Page::Player);
+        self.show_player();
     }
 
     // ---- like ----
@@ -265,17 +262,16 @@ impl App {
     /// Reads again whether the heart is filled.
     pub fn check_like(&mut self) {
         let video = self.player.media.as_ref().and_then(|m| m.video);
-        let hub = self.main.global::<Hub>();
-        hub.set_in_library(video.is_some());
+        self.hubs(|h| h.set_in_library(video.is_some()));
         let Some(id) = video else {
-            return hub.set_liked(false);
+            return self.hubs(|h| h.set_liked(false));
         };
         self.library.run(move |store| {
             let liked = store.liked(id)?;
             send(move |a| {
                 // Another video may have opened since.
                 if a.player.media.as_ref().and_then(|m| m.video) == Some(id) {
-                    a.main.global::<Hub>().set_liked(liked);
+                    a.hubs(|h| h.set_liked(liked));
                 }
             });
             Ok(())
@@ -346,7 +342,7 @@ impl App {
                     a.player.playing = true;
                     a.scroll_queue();
                     a.open_current();
-                    a.go(Page::Player);
+                    a.show_player();
                 }
             });
             Ok(())
@@ -405,9 +401,10 @@ impl App {
 
     /// Looks beside the video, on another thread, because the drive may be asleep.
     fn find_subtitles(&mut self, request: u64, media: Media, start: Duration) {
-        let hub = self.main.global::<Hub>();
-        hub.set_media_name(media.name.as_str().into());
-        hub.set_loading(true);
+        self.hubs(|h| {
+            h.set_media_name(media.name.as_str().into());
+            h.set_loading(true);
+        });
         let (ffmpeg, to) = (self.jobs.ffmpeg().ok(), self.paths.subtitles());
         std::thread::spawn(move || {
             let subtitles = (media.kind == Kind::Video)
@@ -461,10 +458,7 @@ impl App {
         (player.next_seek, player.stepping) = (None, None);
         player.subtitles = subtitles;
         let last = player.media.replace(media.clone());
-        // The last video's heart must not show while this one's is read.
-        if last.and_then(|m| m.video) != media.video {
-            self.main.global::<Hub>().set_liked(false);
-        }
+        let other = last.and_then(|m| m.video) != media.video;
 
         let result = if media.kind == Kind::Video {
             pipeline.set_audio_delay(player.audio_delay);
@@ -479,11 +473,16 @@ impl App {
         if let Err(e) = result {
             log::warn!("{}: {e}", media.file.display());
         }
-        let hub = self.main.global::<Hub>();
-        hub.set_frame(Image::default());
-        hub.set_media_name(media.name.as_str().into());
-        hub.set_media_kind(media.kind as i32);
-        hub.set_has_media(true);
+        self.screen_hub().set_frame(Image::default());
+        self.hubs(|h| {
+            h.set_media_name(media.name.as_str().into());
+            h.set_media_kind(media.kind as i32);
+            h.set_has_media(true);
+            // The last video's heart must not show while this one's is read.
+            if other {
+                h.set_liked(false);
+            }
+        });
         self.close_trim();
         self.check_like();
         self.set_playing(self.player.playing);
@@ -514,9 +513,8 @@ impl App {
             Ok(pixels) => {
                 self.player.failures = 0;
                 self.player.stage = Stage::Running;
-                let hub = self.main.global::<Hub>();
-                hub.set_loading(false);
-                hub.set_frame(Image::from_rgba8(pixels));
+                self.hubs(|h| h.set_loading(false));
+                self.screen_hub().set_frame(Image::from_rgba8(pixels));
             }
             Err(e) => {
                 let name = self.player.media.as_ref().map(|m| m.name.clone());
@@ -581,7 +579,7 @@ impl App {
                 } else {
                     self.player.count_time();
                 }
-                self.main.global::<Hub>().set_loading(false);
+                self.hubs(|h| h.set_loading(false));
                 self.show_time();
             }
             Stage::Running => {
@@ -636,7 +634,7 @@ impl App {
         }
         self.player.generation.fetch_add(1, Ordering::SeqCst);
         self.player.stage = Stage::Opening;
-        self.main.global::<Hub>().set_loading(false);
+        self.hubs(|h| h.set_loading(false));
         self.notice(format!("{name} can't be played. {why}"));
         self.player.failures += 1;
         match self.player.queue.next() {
@@ -1002,6 +1000,7 @@ impl App {
 
     pub fn stop_player(&mut self) {
         self.save_position();
+        self.close_pop();
         let player = &mut self.player;
         player.request += 1;
         player.generation.fetch_add(1, Ordering::SeqCst);
@@ -1016,10 +1015,11 @@ impl App {
         self.check_like();
         self.close_trim();
         self.set_playing(false);
-        let hub = self.main.global::<Hub>();
-        hub.set_has_media(false);
-        hub.set_loading(false);
-        hub.set_frame(Image::default());
+        self.hubs(|h| {
+            h.set_has_media(false);
+            h.set_loading(false);
+        });
+        self.screen_hub().set_frame(Image::default());
         self.update_title();
         if self.place.page == Page::Player {
             self.back();
@@ -1062,12 +1062,12 @@ impl App {
 
     fn show_time(&self) {
         let player = &self.player;
-        let hub = self.main.global::<Hub>();
         if !player.is_video() {
-            hub.set_position(0.0);
-            hub.set_elapsed("-:--".into());
-            hub.set_total("-:--".into());
-            return;
+            return self.hubs(|h| {
+                h.set_position(0.0);
+                h.set_elapsed("-:--".into());
+                h.set_total("-:--".into());
+            });
         }
         let length = player.duration.as_secs_f32();
         let share = if length > 0.0 {
@@ -1075,16 +1075,20 @@ impl App {
         } else {
             0.0
         };
-        hub.set_position(share.min(1.0));
-        hub.set_elapsed(clock(player.position.as_millis() as i64).into());
-        hub.set_total(if length > 0.0 {
-            clock(player.duration.as_millis() as i64).into()
+        let elapsed = clock(player.position.as_millis() as i64);
+        let total = if length > 0.0 {
+            clock(player.duration.as_millis() as i64)
         } else {
             "-:--".into()
+        };
+        self.hubs(|h| {
+            h.set_position(share.min(1.0));
+            h.set_elapsed(elapsed.as_str().into());
+            h.set_total(total.as_str().into());
         });
     }
 
-    /// Called before each frame of the main window. Shows the newest video frame.
+    /// Called before each frame of the window with the video. Shows the newest video frame.
     pub fn draw_video(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let player = &mut self.player;
         let Some(frame) = player.sink.as_ref().and_then(|s| s.take_latest()) else {
@@ -1095,7 +1099,7 @@ impl App {
             return;
         }
         match player.importer.import(frame, device, queue) {
-            Ok(image) => self.main.global::<Hub>().set_frame(image),
+            Ok(image) => self.screen_hub().set_frame(image),
             Err(e) => log::error!("{e}"),
         }
     }

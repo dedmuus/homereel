@@ -4,27 +4,26 @@ import { Icons } from "icons.slint";
 import { Hub, Popup, View } from "hub.slint";
 import { IconButton } from "components/icon_button.slint";
 import { TipLayer } from "components/tip.slint";
-import { ControlBar, OpacityControl } from "components/control_bar.slint";
+import { ControlBar } from "components/control_bar.slint";
 import { MiniPlayer } from "components/mini_player.slint";
 import { Sidebar } from "components/sidebar.slint";
 import { Menus } from "components/menus.slint";
 import { Dialogs } from "components/dialogs.slint";
+import { DragArea, Edges, Notice, WindowButtons } from "components/frame.slint";
 import { HomePage } from "pages/home.slint";
 import { LibraryPage } from "pages/library.slint";
 import { PlayerPage } from "pages/player.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { WrappedCard, WrappedSlides } from "pages/wrapped.slint";
 import { ControlsWindow, PillWindow } from "pill.slint";
+import { PopWindow } from "pop_window.slint";
 import { QueueWindow } from "queue_window.slint";
 
-export { ControlsWindow, Hub, PillWindow, QueueWindow, Theme }
+export { ControlsWindow, Hub, PillWindow, PopWindow, QueueWindow, Theme }
 
 component TitleBar {
     height: Theme.title-bar;
-    TouchArea {
-        double-clicked => { Hub.toggle-maximize(); }
-        moved => { if abs(self.mouse-x - self.pressed-x) > 3px || abs(self.mouse-y - self.pressed-y) > 3px { Hub.window-drag(); } }
-    }
+    DragArea { }
     HorizontalLayout {
         x: 10px;
         width: self.preferred-width;
@@ -52,25 +51,7 @@ component TitleBar {
         horizontal-alignment: center;
         overflow: elide;
     }
-    HorizontalLayout {
-        x: parent.width - self.width - 8px;
-        width: self.preferred-width;
-        spacing: 4px;
-        if Hub.view == View.player: VerticalLayout { alignment: center; OpacityControl { } }
-        if Hub.view == View.player: VerticalLayout { alignment: center; IconButton { shape: Icons.pin; label: "Keep on top. Clicks go through the video"; key: "Ctrl+Alt+P to undo"; on: Hub.pinned; clicked => { Hub.toggle-pin(); } } }
-        VerticalLayout { alignment: center; IconButton { shape: Icons.minimize; label: "Minimize"; clicked => { Hub.minimize(); } } }
-        VerticalLayout { alignment: center; IconButton { shape: Hub.maximized ? Icons.restore : Icons.maximize; label: Hub.maximized ? "Restore" : "Maximize"; clicked => { Hub.toggle-maximize(); } } }
-        if Hub.view == View.player: VerticalLayout { alignment: center; IconButton { shape: Icons.fullscreen; label: "Fullscreen"; clicked => { Hub.toggle-fullscreen(); } } }
-        VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Close"; danger: true; clicked => { Hub.close-window(); } } }
-    }
-}
-
-/// One edge or corner. The number says which, in the order the Rust side uses.
-component Edge inherits TouchArea {
-    in property <int> side;
-    pointer-event(e) => {
-        if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { Hub.window-resize(root.side); }
-    }
+    WindowButtons { x: parent.width - self.width - 8px; width: self.preferred-width; player: Hub.view == View.player; }
 }
 
 export component MainWindow inherits Window {
@@ -128,34 +109,12 @@ export component MainWindow inherits Window {
             background: #1c1c1cf0;
             state := Text { text: Hub.busy; color: Theme.text; font-size: 13px; }
         }
-        Rectangle {
-            opacity: Hub.notice-shown ? 1 : 0;
-            visible: self.opacity > 0;
-            // Comes at once, because it often answers a key.
-            animate opacity { duration: Hub.notice-shown ? 0ms : Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-            y: content.y + 16px;
-            width: min(note.preferred-width + 36px, parent.width - 80px);
-            height: 40px;
-            border-radius: Theme.radius;
-            background: #232323;
-            border-width: 1px;
-            border-color: Theme.divider;
-            note := Text { width: min(self.preferred-width, parent.width - 24px); text: Hub.notice; color: Theme.text-bright; font-size: 14px; overflow: elide; }
-        }
+        Notice { y: content.y + 16px; room: parent.width; }
         Menus { width: 100%; height: 100%; }
         WrappedCard { width: 100%; height: 100%; }
         Dialogs { width: 100%; height: 100%; }
         WrappedSlides { y: Hub.fullscreen ? 0px : Theme.title-bar; width: 100%; height: parent.height - self.y; }
         TipLayer { width: 100%; height: 100%; }
-        if !Hub.fullscreen && !Hub.maximized: Rectangle {
-            Edge { side: 0; mouse-cursor: n-resize; y: 0px; height: 4px; }
-            Edge { side: 1; mouse-cursor: s-resize; y: parent.height - 5px; height: 5px; }
-            Edge { side: 2; mouse-cursor: w-resize; x: 0px; width: 5px; }
-            Edge { side: 3; mouse-cursor: e-resize; x: parent.width - 5px; width: 5px; }
-            Edge { side: 4; mouse-cursor: nw-resize; x: 0px; y: 0px; width: 10px; height: 10px; }
-            Edge { side: 5; mouse-cursor: ne-resize; x: parent.width - 10px; y: 0px; width: 10px; height: 10px; }
-            Edge { side: 6; mouse-cursor: sw-resize; x: 0px; y: parent.height - 10px; width: 10px; height: 10px; }
-            Edge { side: 7; mouse-cursor: se-resize; x: parent.width - 10px; y: parent.height - 10px; width: 10px; height: 10px; }
-        }
+        if !Hub.fullscreen && !Hub.maximized: Edges { width: 100%; height: 100%; }
     }
 }

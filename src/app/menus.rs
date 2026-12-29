@@ -117,7 +117,7 @@ fn details_lines(
 impl App {
     fn show_menu(&mut self, popup: Popup, x: f32, y: f32, menu: Menu) {
         self.menu = menu.actions;
-        let hub = self.main.global::<Hub>();
+        let hub = self.used_hub();
         hub.set_menu(Rc::new(VecModel::from(menu.items)).into());
         hub.set_popup_x(x);
         hub.set_popup_y(y);
@@ -126,7 +126,7 @@ impl App {
 
     pub fn close_popup(&mut self) {
         self.menu.clear();
-        self.main.global::<Hub>().set_popup(Popup::None);
+        self.hubs(|h| h.set_popup(Popup::None));
     }
 
     fn action(&self, id: i32) -> Option<Action> {
@@ -174,7 +174,7 @@ impl App {
 
     /// Builds an open player menu again, after something it shows changed.
     pub fn refresh_menu(&mut self) {
-        let hub = self.main.global::<Hub>();
+        let hub = self.used_hub();
         let popup = hub.get_popup();
         if matches!(popup, Popup::Audio | Popup::Subtitles | Popup::Playback) {
             let (x, y) = (hub.get_popup_x(), hub.get_popup_y());
@@ -186,9 +186,19 @@ impl App {
 
     fn main_menu(&self) -> Menu {
         let mut menu = Menu::default();
+        if self.in_pop() {
+            menu.choice("Put back in the main window", App::pop_in);
+            menu.divider();
+        } else if self.place.page == Page::Player && self.player.media.is_some() {
+            menu.choice("Pop out", App::pop_out);
+            menu.divider();
+        }
         menu.choice("Open file…", |a| a.open_files(false));
-        menu.choice("Settings", |a| a.go(Page::Settings));
-        menu.choice("Refresh library", |a| a.library.refresh());
+        // These belong to the main window.
+        if !self.in_pop() {
+            menu.choice("Settings", |a| a.go(Page::Settings));
+            menu.choice("Refresh library", |a| a.library.refresh());
+        }
         menu.divider();
         menu.choice("Keyboard shortcuts", App::show_shortcuts);
         menu.choice("About", App::show_about);
