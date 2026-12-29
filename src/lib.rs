@@ -6,4 +6,5 @@ pub mod paths;
 pub mod platform;
 pub mod player;
 pub mod settings;
+pub mod update;
 pub mod wrapped;

@@ -21,6 +21,8 @@ pub struct Settings {
     pub ffmpeg_dir: String,
     /// Folders that random mode leaves out, with everything below them.
     pub random_left_out: Vec<Place>,
+    /// Look for a new version of the app at start.
+    pub update_check: bool,
     /// The day this year's Wrapped may first pop up, as "2026-12-27".
     pub wrapped_day: String,
     /// The day Wrapped last popped up.
@@ -88,6 +90,7 @@ impl Settings {
             random_left_out: get("random_left_out")?
                 .and_then(|v| serde_json::from_str(&v).ok())
                 .unwrap_or_default(),
+            update_check: get("update_check")?.as_deref() == Some("true"),
             wrapped_day: get("wrapped_day")?.unwrap_or_default(),
             wrapped_shown: get("wrapped_shown")?.unwrap_or_default(),
         })
@@ -116,6 +119,7 @@ impl Settings {
                     .map_or(String::new(), |(x, y)| format!("{x},{y}")),
             ),
             ("ffmpeg_dir", self.ffmpeg_dir.clone()),
+            ("update_check", self.update_check.to_string()),
             ("wrapped_day", self.wrapped_day.clone()),
             ("wrapped_shown", self.wrapped_shown.clone()),
             (

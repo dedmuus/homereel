@@ -5,7 +5,7 @@
 Homereel is a Windows desktop app for browsing and playing videos, images, and GIFs
 stored on this PC. It shows files only from the folders you choose, as a homepage, a
 thumbnail grid, or Cover Flow. It also has a built-in player, playlists, and a trim tool, and it
-works entirely offline.
+works offline. It goes online only to get its own updates, and only if you ask it to.
 
 **The interface design is inspired by [Juxtopposed](https://www.youtube.com/@juxtopposed)** and
 the video [I Redesigned VLC After 25 Years](https://www.youtube.com/watch?v=ERFeOgqk324).
@@ -58,6 +58,15 @@ The full design is in [docs/designs/homereel.md](docs/designs/homereel.md).
     `homereel.exe`. It is not digitally signed, so Windows may warn you the first time.
 
 The rest of this page is for building the app yourself.
+
+## Updates
+
+Open **Settings** and press **Check for updates**. If there is a new version, the button changes to
+**Update and restart**, which downloads it from this page, checks it, and opens it. Your library
+stays as it is. To have Homereel look by itself, tick **Check for updates when Homereel opens**.
+It is off at first. Only GitHub is contacted, and nothing about your library is sent.
+
+Version 0.1.0 cannot do this yet, so download the next version by hand once.
 
 ## What You Need to Build It
 

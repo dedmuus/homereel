@@ -7,6 +7,7 @@ mod menus;
 mod playback;
 mod thumbs;
 mod trimming;
+mod updating;
 mod wiring;
 mod wrapped;
 
@@ -118,6 +119,9 @@ pub struct App {
     pub flow: flow::Flow,
     pub player: playback::Player,
     pub trimming: trimming::Trimming,
+    pub updating: updating::Updating,
+    /// An update is in place, so the app opens again after it closes.
+    pub restart: bool,
     pub floating: floating::Floating,
     pub wrapped: wrapped::State,
     pub place: Place,
@@ -198,11 +202,12 @@ fn choose_backend(graphics: JoinHandle<WGPUConfiguration>) -> Result<()> {
         .map_err(window_error)
 }
 
+/// True if the app should open again.
 pub fn run(
     paths: AppPaths,
     started: Instant,
     graphics: JoinHandle<WGPUConfiguration>,
-) -> Result<()> {
+) -> Result<bool> {
     choose_backend(graphics)?;
     log::info!("graphics ready in {:?}", started.elapsed());
     let main = MainWindow::new().map_err(window_error)?;
@@ -252,6 +257,8 @@ pub fn run(
         flow,
         player: playback::Player::new(),
         trimming: trimming::Trimming::default(),
+        updating: updating::Updating::default(),
+        restart: false,
         floating: floating::Floating::new(),
         wrapped: wrapped::State::new(),
         place: Place::new(Page::Home),
@@ -289,8 +296,8 @@ pub fn run(
     let result = slint::run_event_loop().map_err(window_error);
     timer.stop();
     // Dropped here, while the windows and GStreamer can still be closed properly.
-    drop(APP.take());
-    result
+    let restart = APP.take().is_some_and(|app| app.restart);
+    result.map(|()| restart)
 }
 
 /// Takes the newest page, passing over the player if nothing is open in it any more.
@@ -394,6 +401,7 @@ impl App {
         self.settings_changed = false;
         self.show_ffmpeg();
         self.show_page();
+        self.set_up_updates();
     }
 
     // ---- pages ----

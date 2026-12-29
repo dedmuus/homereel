@@ -1,5 +1,6 @@
 pub mod graphics;
 pub mod hotkeys;
+pub mod http;
 pub mod overlay;
 pub mod recycle;
 pub mod single;

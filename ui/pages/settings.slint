@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Hub } from "../hub.slint";
+import { Toggle } from "../components/dialogs.slint";
 import { IconButton, Scroller, TextButton } from "../components/icon_button.slint";
 
 component Title inherits Text {
@@ -78,6 +79,27 @@ export component SettingsPage {
                 title: Hub.ffmpeg-found ? "Found" : "Not found";
                 detail: Hub.ffmpeg-note;
                 VerticalLayout { alignment: center; TextButton { text: "Choose folder…"; clicked => { Hub.choose-ffmpeg(); } } }
+            }
+            Rectangle { height: 12px; }
+            Title { text: "Updates"; }
+            Note { text: "Homereel goes online only to get updates from GitHub. Nothing about your library is sent."; }
+            Line {
+                title: "Version " + Hub.version;
+                detail: Hub.update-note;
+                VerticalLayout {
+                    alignment: center;
+                    TextButton {
+                        text: Hub.update-found ? "Update and restart" : "Check for updates";
+                        primary: Hub.update-found;
+                        enabled: !Hub.update-busy;
+                        clicked => { Hub.update(); }
+                    }
+                }
+            }
+            Toggle {
+                text: "Check for updates when Homereel opens";
+                on: Hub.update-at-start;
+                toggled => { Hub.set-update-at-start(self.on); }
             }
         }
     }

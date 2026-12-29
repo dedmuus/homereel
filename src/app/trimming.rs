@@ -226,6 +226,10 @@ impl App {
     }
 
     /// Stops a copy when the app closes, and waits until its unfinished file is deleted.
+    pub fn is_saving(&self) -> bool {
+        self.trimming.save.is_some()
+    }
+
     pub fn end_save(&mut self) {
         let Some(save) = self.trimming.save.take() else {
             return;

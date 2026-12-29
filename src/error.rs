@@ -17,6 +17,8 @@ pub enum AppError {
     GStreamerMissing,
     NoRecycleBin,
     NotRecycled(String),
+    NoConnection,
+    Update(String),
 }
 
 impl fmt::Display for AppError {
@@ -50,6 +52,13 @@ impl fmt::Display for AppError {
             Self::NotRecycled(why) => {
                 write!(f, "The file was not moved to the Recycle Bin: {why}.")
             }
+            Self::NoConnection => {
+                write!(
+                    f,
+                    "GitHub could not be reached. Check the internet connection."
+                )
+            }
+            Self::Update(why) => write!(f, "The update did not work: {why}. Nothing was changed."),
         }
     }
 }

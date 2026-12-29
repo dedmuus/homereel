@@ -7,6 +7,7 @@ mod ui {
     slint::include_modules!();
 }
 
+use std::path::Path;
 use std::time::Instant;
 
 use homereel::error::{AppError, Result};
@@ -24,7 +25,12 @@ const LOG_LIMIT: u64 = 2_000_000;
 
 fn main() {
     let started = Instant::now();
-    if let Err(e) = find_gstreamer().and_then(|()| start(started)) {
+    // Asked first, because an update renames this file while it runs.
+    let app = std::env::current_exe();
+    let result = find_gstreamer()
+        .and_then(|()| start(started))
+        .and_then(|again| if again { open_again(&app?) } else { Ok(()) });
+    if let Err(e) = result {
         log::error!("{e}");
         MessageDialog::new()
             .set_level(MessageLevel::Error)
@@ -32,6 +38,12 @@ fn main() {
             .set_description(e.to_string())
             .show();
     }
+}
+
+/// Starts the version that an update put in place. This one has let go of the library by now.
+fn open_again(app: &Path) -> Result<()> {
+    std::process::Command::new(app).spawn()?;
+    Ok(())
 }
 
 /// The app must also start where PATH does not have GStreamer, such as from a desktop shortcut
@@ -53,10 +65,11 @@ fn find_gstreamer() -> Result<()> {
     Ok(())
 }
 
-fn start(started: Instant) -> Result<()> {
+/// True if the app should open again.
+fn start(started: Instant) -> Result<bool> {
     let paths = AppPaths::from_environment()?;
     let Some(_copy) = SingleCopy::claim(paths.root(), || app::send(|a| a.come_forward()))? else {
-        return Ok(());
+        return Ok(false);
     };
     start_log(&paths)?;
     // The slowest part of starting, so it goes on beside the rest.

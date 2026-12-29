@@ -113,6 +113,8 @@ fn wire_browsing(hub: &Hub<'_>) {
     hub.on_show_folder_row(|id| with(move |a| a.show_folder_row(id.into())));
     hub.on_refresh(|| with(|a| a.library.refresh()));
     hub.on_choose_ffmpeg(|| with(App::choose_ffmpeg));
+    hub.on_update(|| with(App::update));
+    hub.on_set_update_at_start(|on| with(move |a| a.set_update_at_start(on)));
     hub.on_move_row(|id, by| {
         with(move |a| a.library.change(move |s| s.move_row(id.into(), by)));
     });

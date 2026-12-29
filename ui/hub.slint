@@ -214,6 +214,13 @@ export global Hub {
     in property <[RowSetting]> row-settings;
     in property <string> ffmpeg-note;
     in property <bool> ffmpeg-found;
+    in property <string> version;
+    in property <string> update-note;
+    in property <bool> update-found;
+    in property <bool> update-busy;
+    in property <bool> update-at-start;
+    callback update();
+    callback set-update-at-start(bool);
     callback remove-folder(int);
     callback show-folder-row(int);
     callback refresh();
