@@ -42,8 +42,6 @@ The videos in these pictures were drawn for this page.
 *   **Add to playlist**: A button in the player adds the current video to any playlist. On a
     playlist's page, the X on a thumbnail takes the video out. The file is not touched.
 
-The full design is in [docs/designs/homereel.md](docs/designs/homereel.md).
-
 ## Install
 
 1.  Install [GStreamer 1.28.10](https://gstreamer.freedesktop.org/data/pkg/windows/1.28.10/msvc/)
@@ -233,6 +231,7 @@ The parts under Credits have their own licenses.
     licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: the design was
     rebuilt in Slint for this app, and pages that are not in the original were added.
     Juxtopposed and VideoLAN are not connected to Homereel.
+*   **Code**: Written with [Claude](https://claude.com/claude-code), by Anthropic.
 *   **Font**: Roboto Slab, Copyright 2018 The Roboto Slab Project Authors
     (<https://github.com/googlefonts/robotoslab>), Apache License 2.0. The license text is in
     [assets/fonts/LICENSE.txt](assets/fonts/LICENSE.txt).
