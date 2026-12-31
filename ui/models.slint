@@ -86,6 +86,35 @@ export struct InfoLine {
     value: string,
 }
 
+/// Something a key does.
+export struct KeyUse {
+    keys: string,
+    text: string,
+    // 0 everywhere, 1 in the player, 2 in the library
+    place: int,
+}
+
+/// A key on the keyboard screen. One letter key is 1 wide.
+export struct KeyCap {
+    x: float,
+    y: float,
+    w: float,
+    name: string,
+    words: string,
+    // -1 when it does nothing
+    place: int,
+    other: int,
+    // It only does something while another key is held.
+    held: bool,
+    uses: [KeyUse],
+}
+
+/// What changed in one version.
+export struct PatchNotes {
+    version: string,
+    changes: styled-text,
+}
+
 export struct WrappedSlide {
     // 1 intro, 2 time, 3 views, 4 most played, 5 top five, 6 day, 7 streak, 8 hour, 9 folder, 10 summary
     kind: int,

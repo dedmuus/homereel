@@ -40,6 +40,15 @@ export component SettingsPage {
         width: 100%;
         height: 100%;
         content: all.preferred-height;
+        // What is new appears below the button, so bring both into view.
+        property <int> notes: Hub.update-notes.length;
+        changed notes => { show-notes.running = true; }
+        show-notes := Timer {
+            // Once the notes have their height.
+            interval: 50ms;
+            running: false;
+            triggered => { self.running = false; page.scroll = -min(page.limit, updates.y - 24px); }
+        }
         all := VerticalLayout {
             x: 0px;
             y: 0px;
@@ -90,7 +99,7 @@ export component SettingsPage {
                 if Hub.opens-videos: VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Remove from Windows' list"; clicked => { Hub.stop-opening(); } } }
             }
             Rectangle { height: 12px; }
-            Title { text: "Updates"; }
+            updates := Title { text: "Updates"; }
             Note { text: "Homereel goes online only to get updates from GitHub. Nothing about your library is sent."; }
             Line {
                 title: "Version " + Hub.version;
@@ -103,6 +112,16 @@ export component SettingsPage {
                         enabled: !Hub.update-busy;
                         clicked => { Hub.update(); }
                     }
+                }
+            }
+            for notes in Hub.update-notes: Rectangle {
+                border-radius: 6px;
+                background: Theme.window;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    Text { text: "What's new in " + notes.version; color: Theme.text-bright; font-size: 15px; }
+                    StyledText { text: notes.changes; default-color: Theme.text-item; default-font-size: 14px; }
                 }
             }
             Toggle {

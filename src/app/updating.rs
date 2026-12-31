@@ -1,11 +1,13 @@
 //! Updates in settings. The app goes online only here: when the owner presses the button, or at
 //! start if they turned that on.
 
-use homereel::update::{self, Release, Source};
-use slint::ComponentHandle;
+use std::rc::Rc;
+
+use homereel::update::{self, Notes, Release, Source};
+use slint::{ComponentHandle, StyledText, VecModel};
 
 use super::{App, send};
-use crate::ui::Hub;
+use crate::ui::{Hub, PatchNotes};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -44,6 +46,17 @@ impl App {
         hub.set_update_busy(self.updating.busy);
     }
 
+    fn show_notes(&self, notes: Vec<Notes>) {
+        let notes = notes.into_iter().map(|n| PatchNotes {
+            version: n.version.into(),
+            // Text with something Slint can't show, such as a picture, is shown as it is.
+            changes: StyledText::from_markdown(&n.changes)
+                .unwrap_or_else(|_| StyledText::from_plain_text(&n.changes)),
+        });
+        let notes = Rc::new(VecModel::from_iter(notes));
+        self.main.global::<Hub>().set_update_notes(notes.into());
+    }
+
     /// The button: looks for a new version, or installs the one that was found.
     pub fn update(&mut self) {
         if self.updating.busy {
@@ -62,9 +75,14 @@ impl App {
             let found = update::check(&Source::from_environment(), VERSION);
             send(move |a| {
                 a.updating.busy = false;
-                match found {
-                    Ok(None) => a.show_update("This is the latest version."),
-                    Ok(Some(release)) => {
+                let found = match found {
+                    Ok(found) => found,
+                    Err(e) => return a.show_update(&e.to_string()),
+                };
+                a.show_notes(found.notes);
+                match found.release {
+                    None => a.show_update("This is the latest version."),
+                    Some(release) => {
                         let ready = format!("Version {} is ready to install.", release.version);
                         if at_start {
                             a.notice(format!(
@@ -75,7 +93,6 @@ impl App {
                         a.updating.found = Some(release);
                         a.show_update(&ready);
                     }
-                    Err(e) => a.show_update(&e.to_string()),
                 }
             });
         });

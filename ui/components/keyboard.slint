@@ -1,0 +1,187 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Hub } from "../hub.slint";
+import { KeyCap } from "../models.slint";
+import { IconButton, Scroller } from "icon_button.slint";
+
+global Places {
+    out property <[color]> colors: [Theme.accent, #64a9d6, #86b86c];
+    out property <[string]> names: ["Everywhere", "In the player", "In the library"];
+}
+
+component Swatch {
+    in property <color> color;
+    in property <string> text;
+    in property <bool> held;
+    HorizontalLayout {
+        spacing: 7px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 12px;
+                height: 12px;
+                border-radius: 3px;
+                background: root.held ? transparent : root.color;
+                border-width: root.held ? 1px : 0px;
+                border-color: root.color;
+            }
+        }
+        Text { text: root.text; color: Theme.text; font-size: 13px; vertical-alignment: center; }
+    }
+}
+
+component Cap {
+    in property <KeyCap> cap;
+    in property <bool> chosen;
+    callback choose();
+    property <bool> filled: root.cap.place >= 0 && !root.cap.held;
+    property <length> font: clamp(root.height * 0.2, 8px, 12px);
+    accessible-role: button;
+    accessible-label: root.cap.name + (root.cap.words == "" ? "" : ": " + root.cap.words);
+    accessible-action-default => { root.choose(); }
+    Rectangle {
+        border-radius: 5px;
+        clip: true;
+        background: root.filled ? Places.colors[root.cap.place] : root.cap.held ? #2b2a29 : #343434;
+        // Two places share the key.
+        if root.filled && root.cap.other >= 0: Path {
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            fill: Places.colors[root.cap.other];
+            MoveTo { x: root.width / 1px; y: 0; }
+            LineTo { x: root.width / 1px; y: root.height / 1px; }
+            LineTo { x: 0; y: root.height / 1px; }
+            Close { }
+        }
+    }
+    Rectangle {
+        border-radius: 5px;
+        border-width: root.chosen ? 2px : root.cap.held ? 1px : 0px;
+        border-color: root.chosen ? Theme.text-bright : Places.colors[max(0, root.cap.place)];
+    }
+    Text {
+        x: 6px;
+        y: 4px;
+        width: root.width - 8px;
+        height: root.height - root.font * 1.4 - 8px;
+        text: root.cap.words;
+        color: root.filled ? Theme.on-accent : Theme.text-bright;
+        font-size: root.font;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    Text {
+        x: 6px;
+        y: root.height - self.height - 4px;
+        width: root.width - 8px;
+        height: root.font * 1.4;
+        text: root.cap.name;
+        color: root.filled ? Theme.on-accent : Theme.text;
+        font-size: root.font;
+        font-weight: 700;
+        overflow: elide;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        // Passing over an unused key keeps the last one.
+        changed has-hover => { if self.has-hover && root.cap.uses.length > 0 { root.choose(); } }
+        clicked => { root.choose(); }
+    }
+}
+
+component Use {
+    in property <string> keys;
+    in property <string> text;
+    in property <color> color;
+    height: 22px;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 2px; background: root.color; } }
+        Text { width: 104px; text: root.keys; color: Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+        Text { horizontal-stretch: 1; min-width: 0px; text: root.text; color: Theme.text-item; font-size: 13px; vertical-alignment: center; overflow: elide; }
+    }
+}
+
+/// Every key of the keyboard, with what it does. Pointing at a key or pressing it shows the rest.
+export component Keyboard {
+    in property <length> room-width;
+    in property <length> room-height;
+    property <KeyCap> cap: Hub.key-caps[Hub.key-chosen];
+    property <length> unit: (root.width - 40px) / 18.25;
+    /// Everything but the keys.
+    property <length> rest: 296px;
+    property <length> line: clamp((root.room-height - root.rest) / 6.25, 34px, root.unit);
+    width: min(root.room-width, 1240px);
+    height: min(root.room-height, root.rest + root.line * 6.25);
+    Scroller {
+        width: 100%;
+        height: 100%;
+        content: root.rest + root.line * 6.25;
+        Rectangle {
+            x: 20px;
+            y: 0px;
+            width: root.width - 40px;
+            height: root.rest + root.line * 6.25;
+            Text { x: 0px; y: 14px; height: 32px; text: Hub.dialog-title; color: Theme.text-bright; font-size: 18px; vertical-alignment: center; }
+            HorizontalLayout {
+                x: parent.width - self.width;
+                y: 14px;
+                width: self.preferred-width;
+                height: 32px;
+                spacing: 18px;
+                for name[i] in Places.names: Swatch { text: name; color: Places.colors[i]; }
+                if root.width > 800px: Swatch { text: "Hold another key"; color: Theme.text; held: true; }
+                IconButton { shape: Icons.close; label: "Close"; on-top: true; hover-color: Theme.divider; clicked => { Hub.dialog-done(false); } }
+            }
+            keys := Rectangle {
+                x: 0px;
+                y: 58px;
+                width: 100%;
+                height: root.line * 6.25;
+                for cap[i] in Hub.key-caps: Cap {
+                    x: cap.x * root.unit;
+                    y: cap.y * root.line;
+                    width: cap.w * root.unit - 4px;
+                    height: root.line - 4px;
+                    cap: cap;
+                    chosen: i == Hub.key-chosen;
+                    choose => { Hub.key-chosen = i; }
+                }
+            }
+            details := Rectangle {
+                x: 0px;
+                y: keys.y + keys.height + 14px;
+                width: 100%;
+                height: 206px;
+                border-radius: 6px;
+                background: Theme.window;
+                property <length> column: (self.width - 32px) / 3;
+                Text { x: 16px; y: 10px; text: root.cap.name; color: Theme.text-bright; font-size: 15px; }
+                if root.cap.uses.length == 0: Text { x: 16px; y: 40px; text: "Does nothing in Homereel."; color: Theme.text-idle; font-size: 13px; }
+                for use[i] in root.cap.uses: Use {
+                    x: 16px + floor(i / 7) * details.column;
+                    y: 38px + mod(i, 7) * 22px;
+                    width: (root.cap.uses.length > 7 ? 1 : 2) * details.column - 16px;
+                    keys: use.keys;
+                    text: use.text;
+                    color: Places.colors[use.place];
+                }
+                Text { x: 16px + 2 * details.column; y: 10px; text: "Mouse"; color: Theme.text-bright; font-size: 15px; }
+                for use[i] in [
+                    { keys: "Wheel", text: "Volume", place: 1 },
+                    { keys: "Wheel sideways", text: "Move through the video", place: 1 },
+                    { keys: "Double-click", text: "Fullscreen", place: 1 },
+                    { keys: "Right-click", text: "Menu", place: 0 },
+                    { keys: "Side buttons", text: "Back, forward", place: 0 },
+                ]: Use {
+                    x: 16px + 2 * details.column;
+                    y: 38px + i * 22px;
+                    width: details.column - 16px;
+                    keys: use.keys;
+                    text: use.text;
+                    color: Places.colors[use.place];
+                }
+            }
+        }
+    }
+}

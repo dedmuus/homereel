@@ -77,8 +77,8 @@ The rest of this page is for building the app yourself.
 ## Updates
 
 Open **Settings** and press **Check for updates**. If there is a new version, the button changes to
-**Update and restart**, which downloads it from this page, checks it, and opens it. Your library
-stays as it is. To have Homereel look by itself, tick **Check for updates when Homereel opens**.
+**Update and restart**, which downloads it from this page, checks it, and opens it. What is new
+is listed below the button. Your library stays as it is. To have Homereel look by itself, tick **Check for updates when Homereel opens**.
 It is off at first. Only GitHub is contacted, and nothing about your library is sent.
 
 Version 0.1.0 cannot do this yet, so run the installer of a newer version once.
@@ -178,6 +178,9 @@ cargo run --release
 ```
 
 ## Keyboard Shortcuts
+
+**Keyboard shortcuts** in the menu shows them on a keyboard. Point at a key, or press it, to see
+everything it does.
 
 | Keys | Action |
 | :--- | :--- |

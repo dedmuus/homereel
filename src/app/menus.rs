@@ -269,46 +269,6 @@ impl App {
         menu
     }
 
-    fn show_shortcuts(&mut self) {
-        let lines = [
-            ("Space", "Play or pause"),
-            ("N, P", "Next, previous"),
-            ("F, F11, double-click", "Fullscreen"),
-            ("Esc", "Leave fullscreen, or close"),
-            ("Shift + Left or Right", "Jump 3 seconds"),
-            ("Alt + Left or Right", "Jump 10 seconds"),
-            ("Ctrl + Left or Right", "Jump 1 minute"),
-            ("Ctrl + Alt + Left or Right", "Jump 5 minutes"),
-            ("Up or Down, mouse wheel", "Volume, in the player"),
-            ("Ctrl + Up or Down", "Volume, anywhere"),
-            ("M", "Mute"),
-            ("+, -, =", "Faster, slower, normal speed"),
-            ("[, ]", "A little slower, faster"),
-            ("E, S, T", "Next frame, stop, show the time"),
-            ("B, V, Alt + V", "Audio, next and previous subtitles"),
-            ("Shift + V, Shift + A", "Subtitles on or off, next speaker"),
-            ("J, K", "Sound earlier, later"),
-            ("G, H", "Subtitles earlier, later"),
-            ("A or C", "Fit or fill the window"),
-            ("R or X", "Random on or off"),
-            ("L", "Repeat this video, the queue, or nothing"),
-            ("X in the library", "Play the page in random order"),
-            ("Y", "Like"),
-            (
-                "Ctrl + O, L, P, I, Q",
-                "Open, queue, settings, details, exit",
-            ),
-            ("Arrows, Enter", "Choose and play in the library"),
-            ("Mouse side buttons", "Back, forward"),
-            (
-                "Ctrl + Alt + P",
-                "Unpin, and make every copy clickable, from any app",
-            ),
-        ];
-        let lines = lines.map(|(keys, what)| (keys, what.to_string()));
-        self.show_info("Keyboard shortcuts", lines.to_vec());
-    }
-
     fn show_about(&mut self) {
         let lines = [
             ("Version", env!("CARGO_PKG_VERSION")),

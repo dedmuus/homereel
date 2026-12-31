@@ -11,14 +11,14 @@ use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHas
 use crate::error::{AppError, Result};
 use crate::platform::http;
 
-/// The file that a release must have beside the zip.
+/// The file that a release must have beside the installer.
 const FILE: &str = "homereel.exe";
 const LIST_LIMIT: usize = 4_000_000;
 const APP_LIMIT: u64 = 500_000_000;
 
 /// Where releases come from.
 pub struct Source {
-    pub latest: String,
+    pub releases: String,
     /// Every download must start with this.
     pub files: String,
 }
@@ -28,11 +28,12 @@ impl Source {
     pub fn from_environment() -> Self {
         match std::env::var("HOMEREEL_UPDATES") {
             Ok(test) if !test.is_empty() => Self {
-                latest: format!("{test}/latest"),
+                releases: format!("{test}/releases"),
                 files: format!("{test}/"),
             },
             _ => Self {
-                latest: "https://api.github.com/repos/dedmuus/homereel/releases/latest".into(),
+                releases: "https://api.github.com/repos/dedmuus/homereel/releases?per_page=30"
+                    .into(),
                 files: "https://github.com/dedmuus/homereel/releases/download/".into(),
             },
         }
@@ -47,9 +48,27 @@ pub struct Release {
     sha256: String,
 }
 
+/// What changed in one version, as Markdown.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Notes {
+    pub version: String,
+    pub changes: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Found {
+    /// The newest version, if it is newer than this one.
+    pub release: Option<Release>,
+    /// For every newer version, newest first. For the newest one if there is none.
+    pub notes: Vec<Notes>,
+}
+
 #[derive(Deserialize)]
 struct Answer {
     tag_name: String,
+    body: Option<String>,
+    #[serde(default)]
+    prerelease: bool,
     assets: Vec<Asset>,
 }
 
@@ -69,10 +88,29 @@ fn numbers(version: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(found)
 }
 
-/// The newest release, if it is newer than `current`.
-pub fn check(source: &Source, current: &str) -> Result<Option<Release>> {
+/// The lists in a release's text, with their headings. The rest is about installing.
+fn changes(text: &str) -> String {
+    let mut found = String::new();
+    let mut heading = "";
+    for line in text.lines().map(str::trim_end) {
+        if line.starts_with("- ") {
+            let heading = std::mem::take(&mut heading);
+            if !heading.is_empty() {
+                found.push_str(&format!("\n{heading}\n\n"));
+            }
+            found.push_str(line);
+            found.push('\n');
+        } else if !line.is_empty() {
+            heading = line.trim_start_matches(['#', ' ']);
+        }
+    }
+    found.trim().to_string()
+}
+
+/// Looks for a version newer than `current`, and reads what changed.
+pub fn check(source: &Source, current: &str) -> Result<Found> {
     let mut text = Vec::new();
-    http::get(&source.latest, |piece| {
+    http::get(&source.releases, |piece| {
         text.extend_from_slice(piece);
         if text.len() > LIST_LIMIT {
             return Err(AppError::Update("the answer was too long".into()));
@@ -80,12 +118,35 @@ pub fn check(source: &Source, current: &str) -> Result<Option<Release>> {
         Ok(())
     })?;
     let wrong = |why: &str| AppError::Update(why.into());
-    let answer: Answer =
+    let answers: Vec<Answer> =
         serde_json::from_slice(&text).map_err(|_| wrong("the answer could not be read"))?;
-    let newest = numbers(&answer.tag_name).ok_or_else(|| wrong("the version is not a number"))?;
-    if Some(newest) <= numbers(current) {
-        return Ok(None);
+    let mut releases: Vec<_> = answers
+        .into_iter()
+        .filter(|a| !a.prerelease)
+        .filter_map(|a| Some((numbers(&a.tag_name)?, a)))
+        .collect();
+    releases.sort_by_key(|(version, _)| std::cmp::Reverse(*version));
+    let current = numbers(current);
+    let name = |[a, b, c]: [u32; 3]| format!("{a}.{b}.{c}");
+    let notes = |wanted: &dyn Fn([u32; 3]) -> bool| -> Vec<Notes> {
+        let wanted = releases.iter().filter(|(version, _)| wanted(*version));
+        let notes = wanted.map(|(version, answer)| Notes {
+            version: name(*version),
+            changes: changes(answer.body.as_deref().unwrap_or_default()),
+        });
+        notes.filter(|n| !n.changes.is_empty()).collect()
+    };
+    let (newest, _) = releases
+        .first()
+        .ok_or_else(|| wrong("there are no releases"))?;
+    if Some(*newest) <= current {
+        return Ok(Found {
+            release: None,
+            notes: notes(&|version| version == *newest),
+        });
     }
+    let notes = notes(&|version| Some(version) > current);
+    let (newest, answer) = releases.swap_remove(0);
     let file = answer.assets.into_iter().find(|a| a.name == FILE);
     let file = file.ok_or_else(|| wrong("the new version has no app file"))?;
     let sha256 = file
@@ -97,13 +158,15 @@ pub fn check(source: &Source, current: &str) -> Result<Option<Release>> {
     if !file.browser_download_url.starts_with(&source.files) || file.size > APP_LIMIT {
         return Err(wrong("the new version is not where it should be"));
     }
-    let [a, b, c] = newest;
-    Ok(Some(Release {
-        version: format!("{a}.{b}.{c}"),
-        url: file.browser_download_url,
-        size: file.size,
-        sha256,
-    }))
+    Ok(Found {
+        release: Some(Release {
+            version: name(newest),
+            url: file.browser_download_url,
+            size: file.size,
+            sha256,
+        }),
+        notes,
+    })
 }
 
 fn sha256(bytes: &[u8]) -> Result<String> {

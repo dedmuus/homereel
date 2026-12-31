@@ -8,6 +8,7 @@ mod menus;
 mod mirrors;
 mod playback;
 mod popout;
+mod shortcuts;
 mod thumbs;
 mod trimming;
 mod updating;

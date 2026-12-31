@@ -1,9 +1,9 @@
-import { Card, FolderSetting, Header, HomeRow, InfoLine, MenuItem, QueueRow, RowSetting, SideItem,
+import { Card, FolderSetting, Header, HomeRow, InfoLine, KeyCap, MenuItem, PatchNotes, QueueRow, RowSetting, SideItem,
     WrappedBar, WrappedDay, WrappedSlide, WrappedVideo } from "models.slint";
 
 export enum View { home, library, player, settings }
 export enum Popup { none, main, audio, subtitles, playback, card, sort, playlist, add-to-playlist }
-export enum DialogKind { none, confirm, name, info }
+export enum DialogKind { none, confirm, name, info, keys }
 
 /// Everything the Rust side shows and hears about. Each window has its own copy.
 export global Hub {
@@ -200,6 +200,8 @@ export global Hub {
     in-out property <string> dialog-input;
     in property <[InfoLine]> dialog-lines;
     callback dialog-done(bool);
+    in property <[KeyCap]> key-caps;
+    in-out property <int> key-chosen;
 
     // ---- Wrapped ----
     in property <bool> wrapped-card;
@@ -227,6 +229,7 @@ export global Hub {
     in property <string> version;
     in property <string> update-note;
     in property <bool> update-found;
+    in property <[PatchNotes]> update-notes;
     in property <bool> update-busy;
     in property <bool> update-at-start;
     callback update();

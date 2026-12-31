@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { DialogKind, Hub } from "../hub.slint";
+import { Keyboard } from "keyboard.slint";
 import { Icon, Scroller, TextBox, TextButton } from "icon_button.slint";
 
 export component Toggle {
@@ -33,11 +34,20 @@ export component Dialogs {
     if Hub.dialog != DialogKind.none: Rectangle {
         // Details and shortcuts open at once, because a key opens them.
         opacity: 0;
-        animate opacity { duration: Hub.dialog == DialogKind.info ? 0ms : Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate opacity { duration: Hub.dialog == DialogKind.info || Hub.dialog == DialogKind.keys ? 0ms : Theme.fade; easing: cubic-bezier(0.23, 1, 0.32, 1); }
         init => { self.opacity = 1; }
         background: #000000a0;
         TouchArea { scroll-event(e) => { accept } }
-        Rectangle {
+        if Hub.dialog == DialogKind.keys: Rectangle {
+            width: keyboard.width;
+            height: keyboard.height;
+            border-radius: Theme.radius;
+            background: #232323;
+            border-width: 1px;
+            border-color: Theme.divider;
+            keyboard := Keyboard { room-width: root.width - 40px; room-height: root.height - 40px; }
+        }
+        if Hub.dialog != DialogKind.keys: Rectangle {
             width: min(Hub.dialog == DialogKind.info ? 560px : 440px, root.width - 40px);
             height: min(content.preferred-height, root.height - 40px);
             border-radius: Theme.radius;

@@ -189,6 +189,10 @@ impl App {
         };
         let is = |wanted: Key| key == char::from(wanted);
         let hub = self.used_hub();
+        if hub.get_dialog() == DialogKind::Keys && !is(Key::Escape) {
+            self.choose_key(text);
+            return true;
+        }
         if hub.get_dialog() != DialogKind::None {
             let used = is(Key::Escape) || is(Key::Return);
             if used {
