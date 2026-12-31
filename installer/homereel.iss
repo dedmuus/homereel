@@ -176,6 +176,10 @@ begin
   if not Exec(ExpandConstant('{tmp}\GStreamer.exe'), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /NOICONS /portable=1 /TYPE=runtime /DIR="' + Folder + '"', '', SW_HIDE, ewWaitUntilTerminated, Code)
     or (Code <> 0) or not FileExists(Folder + '\bin\gstreamer-1.0-0.dll') then
     RaiseException('GStreamer could not be set up. Homereel cannot play videos without it.');
+  { It examines all its plugins the first time it runs. Done here, the first video opens at once. }
+  WizardForm.StatusLabel.Caption := 'Getting the player ready.';
+  if not Exec(Folder + '\bin\gst-inspect-1.0.exe', 'playbin3', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    Log('The plugins were not examined. The app does it when it first opens.');
   SaveStringToFile(GStreamerMark, 'Put here by the Homereel installer.', False);
 end;
 
