@@ -1,3 +1,4 @@
+pub mod backdrop;
 pub mod picture;
 pub mod pipeline;
 pub mod queue;

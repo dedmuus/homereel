@@ -16,6 +16,8 @@ pub struct Settings {
     /// Folder pages have one section per subfolder.
     pub grouped: bool,
     pub sidebar_visible: bool,
+    /// Show a blurred copy beside vertical videos, not black.
+    pub blur_sides: bool,
     /// Where the owner put the pill, in pixels across all screens.
     pub pill_at: Option<(i32, i32)>,
     /// The place and size of the player's own window, in pixels across all screens.
@@ -84,6 +86,7 @@ impl Settings {
                 .unwrap_or_default(),
             grouped: get("grouped")?.as_deref() != Some("false"),
             sidebar_visible: get("sidebar_visible")?.as_deref() != Some("false"),
+            blur_sides: get("blur_sides")?.as_deref() == Some("true"),
             pill_at: get("pill_at")?.and_then(|v| {
                 let (x, y) = v.split_once(',')?;
                 Some((x.parse().ok()?, y.parse().ok()?))
@@ -116,6 +119,7 @@ impl Settings {
             ("sort", self.sort.key().into()),
             ("grouped", self.grouped.to_string()),
             ("sidebar_visible", self.sidebar_visible.to_string()),
+            ("blur_sides", self.blur_sides.to_string()),
             (
                 "pill_at",
                 self.pill_at

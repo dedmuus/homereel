@@ -13,6 +13,7 @@ use homereel::library::scanner::Kind;
 use homereel::library::videos::{Video, compare_names};
 use homereel::platform::{keep_awake, opening};
 use homereel::player::PlayerEvent;
+use homereel::player::backdrop::Backdrop;
 use homereel::player::picture::{Picture, Pixels};
 use homereel::player::pipeline::{self, Pipeline};
 use homereel::player::queue::{Back, Entry, Queue, QueueItem, Repeat};
@@ -91,6 +92,8 @@ pub struct Player {
     pipeline: Option<Pipeline>,
     sink: Option<VideoSink>,
     importer: FrameImporter,
+    /// Made with the first video frame.
+    pub backdrop: Option<Backdrop>,
     /// Goes up with every file, so late messages about the last one are ignored.
     generation: Arc<AtomicU64>,
     /// Goes up with every choice, so only the last one opens.
@@ -132,6 +135,7 @@ impl Player {
             pipeline: None,
             sink: None,
             importer: FrameImporter::default(),
+            backdrop: None,
             generation: Arc::default(),
             request: 0,
             waiting: None,
@@ -834,6 +838,24 @@ impl App {
         });
     }
 
+    /// Shows a blurred copy of a vertical video beside it, in every window, or black.
+    pub fn toggle_blur_sides(&mut self) {
+        let on = !self.settings.blur_sides;
+        self.settings.blur_sides = on;
+        self.settings_changed = true;
+        // A zoomed picture has no sides.
+        if on && self.player.fill {
+            self.set_fill(false);
+        }
+        // A paused video gets no new frame.
+        self.show_frame(self.screen_hub().get_frame());
+        self.notice(if on {
+            "Blurred sides on vertical videos"
+        } else {
+            "Black sides on vertical videos"
+        });
+    }
+
     pub fn toggle_subtitles(&mut self) {
         let tracks = self.player.tracks(TrackKind::Subtitle);
         let Some(first) = tracks.first() else {
@@ -1120,6 +1142,9 @@ impl App {
         if !player.is_video() || player.stage == Stage::Opening && player.start > Duration::ZERO {
             // The first frame would flash before the video goes to its saved place.
             return;
+        }
+        if player.backdrop.is_none() {
+            player.backdrop = Some(Backdrop::new(device, queue));
         }
         match player.importer.import(frame, device, queue) {
             Ok(image) => self.show_frame(image),

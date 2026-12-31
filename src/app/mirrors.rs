@@ -154,6 +154,7 @@ impl App {
             });
         let hub = small.window.global::<Hub>();
         hub.set_frame(self.screen_hub().get_frame());
+        hub.set_backdrop(self.screen_hub().get_backdrop());
         hub.set_fill(self.player.fill);
         small.overlay.set_fullscreen(true);
         small.overlay.cover(area);
@@ -272,11 +273,23 @@ impl App {
     }
 
     /// Shows a frame in the player and in every copy.
-    pub fn show_frame(&self, frame: Image) {
+    pub fn show_frame(&mut self, frame: Image) {
+        let on = self.settings.blur_sides;
+        let drawing = self.player.backdrop.as_mut().filter(|_| on);
+        let drawn = drawing.map_or(Ok(None), |b| b.draw(&frame));
+        let backdrop = drawn.unwrap_or_else(|e| {
+            log::warn!("{e}");
+            None
+        });
+        let backdrop = backdrop.unwrap_or_default();
         for mirror in &self.mirrors.open {
-            mirror.hub().set_frame(frame.clone());
+            let hub = mirror.hub();
+            hub.set_frame(frame.clone());
+            hub.set_backdrop(backdrop.clone());
         }
-        self.screen_hub().set_frame(frame);
+        let hub = self.screen_hub();
+        hub.set_frame(frame);
+        hub.set_backdrop(backdrop);
     }
 
     /// A new frame is waiting. The first window to draw brings it to all of them, so the copies

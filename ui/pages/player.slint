@@ -13,6 +13,7 @@ export component PlayerPage {
         border-radius: Hub.fullscreen ? 0px : Theme.radius;
         clip: true;
         background: black;
+        if Hub.has-media && Hub.backdrop.width > 0: Image { width: 100%; height: 100%; source: Hub.backdrop; image-fit: cover; }
         if Hub.has-media: Image {
             width: 100%;
             height: 100%;

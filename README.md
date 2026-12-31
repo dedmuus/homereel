@@ -42,6 +42,9 @@ The videos in these pictures were drawn for this page.
     it fullscreen on another screen while you look through the library and add to its queue.
 *   **Play on other monitors**: Right-click the video and choose a monitor, or "All monitors". Each
     copy fills its monitor, stays in sync with the player, and has its own opacity.
+*   **Vertical videos**: Right-click the video and tick "Blur the sides of vertical videos" to see a
+    blurred copy beside them, not black, on every monitor. "Zoom in to fill the window" crops the
+    picture to fill the space.
 *   **Open videos from Windows**: Press "Set up…" under "Opening videos" in settings, then make
     Homereel the default. After that, double-clicking a video plays it in Homereel.
 *   **Like**: A heart adds the video that is playing to the Favorites playlist.

@@ -112,6 +112,8 @@ export global Hub {
     /// 0 video, 1 image, 2 GIF
     in property <int> media-kind;
     in property <image> frame;
+    /// Fills the space beside a vertical video. Empty when the space is black.
+    in property <image> backdrop;
     in property <bool> fill;
     in property <float> position;
     in property <string> elapsed: "-:--:--";

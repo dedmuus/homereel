@@ -103,6 +103,7 @@ impl App {
             overlay: None,
         });
         self.main.global::<Hub>().set_frame(Image::default());
+        self.main.global::<Hub>().set_backdrop(Image::default());
         self.hubs(|h| h.set_popped(true));
         self.pointer_moved();
         self.back();
@@ -117,6 +118,7 @@ impl App {
         copy!(
             from, to,
             get_frame set_frame,
+            get_backdrop set_backdrop,
             get_has_media set_has_media,
             get_media_name set_media_name,
             get_media_kind set_media_kind,
@@ -194,11 +196,13 @@ impl App {
         self.leave_player();
         self.close_popup();
         let frame = self.screen_hub().get_frame();
+        let backdrop = self.screen_hub().get_backdrop();
         let Some(pop) = self.pop.take() else {
             return false;
         };
         (self.used_pop, self.dialog_pop) = (false, false);
         self.main.global::<Hub>().set_frame(frame);
+        self.main.global::<Hub>().set_backdrop(backdrop);
         self.hubs(|h| h.set_popped(false));
         if let Err(e) = pop.window.hide() {
             log::warn!("{e}");

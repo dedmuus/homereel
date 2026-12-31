@@ -130,6 +130,7 @@ impl App {
         let mut menu = Menu::default();
         mirror_choices(&mut menu, area, mirror.opacity, mirror.through);
         menu.divider();
+        self.side_choices(&mut menu);
         menu.choice("Stop playing here", move |a| a.close_mirrors(|m| m == area));
         if self.mirrors.open.len() > 1 {
             menu.choice("Stop on all other monitors", |a| a.close_mirrors(|_| true));
@@ -139,6 +140,16 @@ impl App {
         if let Some(mirror) = self.mirror(area) {
             fill_popup(&mirror.hub(), Popup::Main, x, y, menu.items);
         }
+    }
+
+    /// What to do with the space beside the picture, the same in every window.
+    fn side_choices(&self, menu: &mut Menu) {
+        menu.choice("Blur the sides of vertical videos", App::toggle_blur_sides)
+            .checked = self.settings.blur_sides;
+        let fill = self.player.fill;
+        menu.choice("Zoom in to fill the window", move |a| a.set_fill(!fill))
+            .checked = fill;
+        menu.divider();
     }
 
     /// Where else the video plays, with the settings of each copy.
@@ -237,6 +248,7 @@ impl App {
         let player = self.in_pop() || self.place.page == Page::Player;
         if self.player.media.is_some() && (player || !self.mirrors.open.is_empty()) {
             self.screen_choices(&mut menu);
+            self.side_choices(&mut menu);
         }
         menu.choice("Open file…", |a| a.open_files(false));
         // These belong to the main window.
