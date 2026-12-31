@@ -58,6 +58,11 @@ impl AppPaths {
         self.root.join("subtitles")
     }
 
+    /// Files that another copy of the app was asked to open.
+    pub fn opening(&self) -> PathBuf {
+        self.root.join("open")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.root.join("homereel.log")
     }

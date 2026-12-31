@@ -224,6 +224,10 @@ export global Hub {
     in property <bool> update-busy;
     in property <bool> update-at-start;
     callback update();
+    /// Windows has Homereel in its list of video players.
+    in property <bool> opens-videos;
+    callback set-up-opening();
+    callback stop-opening();
     callback set-update-at-start(bool);
     callback remove-folder(int);
     callback show-folder-row(int);

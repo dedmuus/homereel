@@ -6,7 +6,7 @@ use std::time::UNIX_EPOCH;
 
 use walkdir::WalkDir;
 
-const VIDEO_TYPES: &[&str] = &[
+pub const VIDEO_TYPES: &[&str] = &[
     "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "mpg", "mpeg", "ts", "m2ts", "mts", "flv",
     "3gp",
 ];

@@ -7,13 +7,14 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetClientRect, GetWindowLongPtrW, HWND_TOPMOST, IsIconic, LWA_ALPHA, STYLESTRUCT,
-    SW_HIDE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_NCCALCSIZE,
-    WM_NCDESTROY, WM_STYLECHANGING, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT,
+    GWL_EXSTYLE, GetClientRect, GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, IsIconic,
+    LWA_ALPHA, STYLESTRUCT, SW_HIDE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    WM_NCCALCSIZE, WM_NCDESTROY, WM_STYLECHANGING, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
+use super::screens::Area;
 use crate::error::{AppError, Result};
 
 const SUBCLASS_ID: usize = 1;
@@ -135,6 +136,23 @@ impl Overlay {
                 height,
                 flags,
             );
+        }
+    }
+
+    /// Fills this part of the desktop, above all other windows, without taking the focus.
+    pub fn cover(&self, (x, y, width, height): Area) {
+        let mut now = RECT::default();
+        let flags = SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED;
+        // SAFETY: hwnd is a live window owned by this thread, and `now` outlives the call.
+        unsafe {
+            let known = GetWindowRect(self.hwnd, &mut now).is_ok();
+            if known
+                && (now.left, now.top) == (x, y)
+                && (now.right, now.bottom) == (x + width, y + height)
+            {
+                return;
+            }
+            let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), x, y, width, height, flags);
         }
     }
 

@@ -38,6 +38,10 @@ The videos in these pictures were drawn for this page.
     To keep a folder out of it, right-click the folder and tick "Leave out of random".
 *   **Pop out**: Right-click the video and choose "Pop out" to give it its own window. You can make
     it fullscreen on another screen while you look through the library and add to its queue.
+*   **Play on other monitors**: Right-click the video and choose a monitor, or "All monitors". Each
+    copy fills its monitor, stays in sync with the player, and has its own opacity.
+*   **Open videos from Windows**: Press "Set up…" under "Opening videos" in settings, then make
+    Homereel the default. After that, double-clicking a video plays it in Homereel.
 *   **Like**: A heart adds the video that is playing to the Favorites playlist.
 *   **Wrapped**: Late in December, a few slides show what you watched this year. It is counted
     and kept on this PC.

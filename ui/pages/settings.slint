@@ -81,6 +81,15 @@ export component SettingsPage {
                 VerticalLayout { alignment: center; TextButton { text: "Choose folder…"; clicked => { Hub.choose-ffmpeg(); } } }
             }
             Rectangle { height: 12px; }
+            Title { text: "Opening videos"; }
+            Note { text: "Double-click a video in Windows to play it here. Windows asks you to choose this yourself: press Set default on the page that opens."; }
+            Line {
+                title: Hub.opens-videos ? "Homereel is in Windows' list" : "Homereel is not in Windows' list yet";
+                detail: Hub.opens-videos ? "Right-click a video and choose Open with, or make it the default." : "";
+                VerticalLayout { alignment: center; TextButton { text: Hub.opens-videos ? "Windows settings…" : "Set up…"; clicked => { Hub.set-up-opening(); } } }
+                if Hub.opens-videos: VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Remove from Windows' list"; clicked => { Hub.stop-opening(); } } }
+            }
+            Rectangle { height: 12px; }
             Title { text: "Updates"; }
             Note { text: "Homereel goes online only to get updates from GitHub. Nothing about your library is sent."; }
             Line {

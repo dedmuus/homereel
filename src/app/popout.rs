@@ -6,7 +6,7 @@ use homereel::platform::overlay::{Overlay, on_screen};
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, PhysicalPosition, PhysicalSize, Timer, Window};
 
-use super::{App, Page, watch_pop_drawing, watch_window, window_error};
+use super::{App, Page, watch_video_drawing, watch_window, window_error};
 use crate::ui::{DialogKind, Hub, PopWindow, Theme, View};
 
 /// How far from the main window's corner it first opens, in pixels.
@@ -74,7 +74,7 @@ impl App {
     }
 
     pub fn use_window(&mut self, pop: bool) {
-        if self.used_pop != pop {
+        if self.used_pop != pop || self.mirrors.menu.is_some() {
             self.close_popup();
             self.used_pop = pop;
         }
@@ -94,7 +94,7 @@ impl App {
         };
         self.set_up_pop(&window);
         if let Err(e) =
-            watch_pop_drawing(&window).and_then(|()| window.show().map_err(window_error))
+            watch_video_drawing(window.window()).and_then(|()| window.show().map_err(window_error))
         {
             return self.notice(format!("The video could not be popped out. {e}"));
         }

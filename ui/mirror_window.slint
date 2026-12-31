@@ -1,0 +1,34 @@
+import "../assets/fonts/RobotoSlab-Regular.ttf";
+import { Theme } from "theme.slint";
+import { Hub } from "hub.slint";
+import { Menus } from "components/menus.slint";
+
+/// The same picture as the player, filling another monitor.
+export component MirrorWindow inherits Window {
+    callback menu(length, length);
+    title: "Homereel copy";
+    icon: @image-url("../assets/icons/app.png");
+    no-frame: true;
+    always-on-top: true;
+    background: black;
+    default-font-family: "Roboto Slab";
+    default-font-size: Theme.font;
+    preferred-width: 640px;
+    preferred-height: 360px;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: Hub.frame;
+        image-fit: Hub.fill ? cover : contain;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down { root.menu(self.mouse-x, self.mouse-y); }
+        }
+        scroll-event(e) => {
+            if e.delta-y != 0 { Hub.step-volume(e.delta-y > 0 ? 5 : -5); }
+            accept
+        }
+    }
+    Menus { width: 100%; height: 100%; }
+}

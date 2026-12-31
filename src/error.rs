@@ -13,6 +13,7 @@ pub enum AppError {
     Cancelled,
     Playback(String),
     Window(String),
+    Windows(String),
     ShortcutTaken,
     GStreamerMissing,
     NoRecycleBin,
@@ -40,6 +41,7 @@ impl fmt::Display for AppError {
             Self::Cancelled => write!(f, "Cancelled"),
             Self::Playback(why) => write!(f, "This video can't be played: {why}"),
             Self::Window(why) => write!(f, "The window could not be changed: {why}"),
+            Self::Windows(why) => write!(f, "Windows did not accept the change: {why}"),
             Self::ShortcutTaken => write!(f, "Ctrl+Alt+P is already used by another app"),
             Self::GStreamerMissing => write!(
                 f,

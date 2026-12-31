@@ -12,6 +12,7 @@ use homereel::library::videos::{Query, Source, State, Video};
 use homereel::media::{probe, thumbs, trim};
 use homereel::paths::AppPaths;
 use homereel::platform::recycle::recycle;
+use homereel::platform::screens::Area;
 use homereel::player::pipeline;
 use homereel::player::queue::Repeat;
 use homereel::player::tracks::{self, TrackKind};
@@ -117,15 +118,55 @@ fn details_lines(
 impl App {
     fn show_menu(&mut self, popup: Popup, x: f32, y: f32, menu: Menu) {
         self.menu = menu.actions;
-        let hub = self.used_hub();
-        hub.set_menu(Rc::new(VecModel::from(menu.items)).into());
-        hub.set_popup_x(x);
-        hub.set_popup_y(y);
-        hub.set_popup(popup);
+        fill_popup(&self.used_hub(), popup, x, y, menu.items);
+    }
+
+    /// The menu of a copy on another monitor.
+    pub fn mirror_menu(&mut self, area: Area, x: f32, y: f32) {
+        self.close_popup();
+        let Some(mirror) = self.mirror(area) else {
+            return;
+        };
+        let mut menu = Menu::default();
+        mirror_choices(&mut menu, area, mirror.opacity, mirror.through);
+        menu.divider();
+        menu.choice("Stop playing here", move |a| a.close_mirrors(|m| m == area));
+        if self.mirrors.open.len() > 1 {
+            menu.choice("Stop on all other monitors", |a| a.close_mirrors(|_| true));
+        }
+        self.menu = menu.actions;
+        self.mirrors.menu = Some(area);
+        if let Some(mirror) = self.mirror(area) {
+            fill_popup(&mirror.hub(), Popup::Main, x, y, menu.items);
+        }
+    }
+
+    /// Where else the video plays, with the settings of each copy.
+    fn screen_choices(&self, menu: &mut Menu) {
+        let screens = self.other_screens();
+        if screens.is_empty() {
+            return;
+        }
+        menu.heading("Also play on");
+        for screen in &screens {
+            let area = screen.area;
+            let mirror = self.mirror(area);
+            menu.choice(&screen.name, move |a| a.toggle_mirror(area))
+                .checked = mirror.is_some();
+            if let Some(mirror) = mirror {
+                mirror_choices(menu, area, mirror.opacity, mirror.through);
+            }
+        }
+        if screens.len() > 1 {
+            let all = screens.iter().all(|s| self.mirror(s.area).is_some());
+            menu.choice("All monitors", App::toggle_all_mirrors).checked = all;
+        }
+        menu.divider();
     }
 
     pub fn close_popup(&mut self) {
         self.menu.clear();
+        self.mirrors.menu = None;
         self.hubs(|h| h.set_popup(Popup::None));
     }
 
@@ -193,6 +234,10 @@ impl App {
             menu.choice("Pop out", App::pop_out);
             menu.divider();
         }
+        let player = self.in_pop() || self.place.page == Page::Player;
+        if self.player.media.is_some() && (player || !self.mirrors.open.is_empty()) {
+            self.screen_choices(&mut menu);
+        }
         menu.choice("Open file…", |a| a.open_files(false));
         // These belong to the main window.
         if !self.in_pop() {
@@ -238,7 +283,10 @@ impl App {
             ),
             ("Arrows, Enter", "Choose and play in the library"),
             ("Mouse side buttons", "Back, forward"),
-            ("Ctrl + Alt + P", "Unpin, from any app"),
+            (
+                "Ctrl + Alt + P",
+                "Unpin, and make every copy clickable, from any app",
+            ),
         ];
         let lines = lines.map(|(keys, what)| (keys, what.to_string()));
         self.show_info("Keyboard shortcuts", lines.to_vec());
@@ -828,6 +876,22 @@ impl App {
             send(move |a| a.show_info("File details", lines));
         });
     }
+}
+
+/// What can be set for one copy.
+fn mirror_choices(menu: &mut Menu, area: Area, opacity: i32, through: bool) {
+    menu.stepper("Opacity", &format!("{opacity}%"), move |a, by| {
+        a.step_mirror_opacity(area, by);
+    });
+    menu.choice("Let clicks through", move |a| a.toggle_mirror_through(area))
+        .checked = through;
+}
+
+fn fill_popup(hub: &Hub<'_>, popup: Popup, x: f32, y: f32, items: Vec<MenuItem>) {
+    hub.set_menu(Rc::new(VecModel::from(items)).into());
+    hub.set_popup_x(x);
+    hub.set_popup_y(y);
+    hub.set_popup(popup);
 }
 
 fn same_place(place: &(i64, String), drive: i64, path: &str) -> bool {

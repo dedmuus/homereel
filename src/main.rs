@@ -7,14 +7,14 @@ mod ui {
     slint::include_modules!();
 }
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use homereel::error::{AppError, Result};
 use homereel::library::db;
 use homereel::paths::AppPaths;
-use homereel::platform::graphics;
 use homereel::platform::single::SingleCopy;
+use homereel::platform::{graphics, opening};
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use simplelog::{ConfigBuilder, LevelFilter, WriteLogger};
 
@@ -68,7 +68,9 @@ fn find_gstreamer() -> Result<()> {
 /// True if the app should open again.
 fn start(started: Instant) -> Result<bool> {
     let paths = AppPaths::from_environment()?;
-    let Some(_copy) = SingleCopy::claim(paths.root(), || app::send(|a| a.come_forward()))? else {
+    // Left where the running copy finds them, which may be this one.
+    opening::leave(&paths.opening(), &asked_files())?;
+    let Some(_copy) = SingleCopy::claim(paths.root(), || app::send(|a| a.asked_again()))? else {
         return Ok(false);
     };
     start_log(&paths)?;
@@ -78,6 +80,15 @@ fn start(started: Instant) -> Result<bool> {
         offer_restore(&paths, e)?;
     }
     app::run(paths, started, graphics)
+}
+
+/// The files the app was started with, such as a video that was double-clicked.
+fn asked_files() -> Vec<PathBuf> {
+    std::env::args_os()
+        .skip(1)
+        .filter_map(|f| std::path::absolute(f).ok())
+        .filter(|f| f.is_file())
+        .collect()
 }
 
 fn start_log(paths: &AppPaths) -> Result<()> {

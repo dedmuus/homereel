@@ -43,14 +43,14 @@ struct Windows {
     queue: Small<QueueWindow>,
 }
 
-struct Small<W> {
-    window: W,
-    overlay: Overlay,
+pub struct Small<W> {
+    pub window: W,
+    pub overlay: Overlay,
     at: Option<(i32, i32)>,
 }
 
 /// Made once and then only hidden, because Slint would take the focus when showing it again.
-async fn make<W: ComponentHandle + 'static>(
+pub async fn make<W: ComponentHandle + 'static>(
     new: fn() -> std::result::Result<W, slint::PlatformError>,
 ) -> Option<Small<W>> {
     FLOATING.set(true);
@@ -121,6 +121,9 @@ impl App {
         change(&self.main.global::<Hub>());
         if let Some(pop) = &self.pop {
             change(&pop.window.global::<Hub>());
+        }
+        for mirror in &self.mirrors.open {
+            change(&mirror.hub());
         }
         self.small_hubs(change);
     }

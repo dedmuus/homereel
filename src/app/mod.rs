@@ -4,6 +4,7 @@ mod browse;
 mod floating;
 mod flow;
 mod menus;
+mod mirrors;
 mod playback;
 mod popout;
 mod thumbs;
@@ -26,7 +27,7 @@ use homereel::library::videos::{Source, State};
 use homereel::library::{Library, LibraryEvent, Overview, home};
 use homereel::media::{MediaJobs, Prepare, Prepared};
 use homereel::paths::{AppPaths, find_ffmpeg};
-use homereel::platform::{self, hotkeys};
+use homereel::platform::{self, hotkeys, opening};
 use homereel::settings::Settings;
 use slint::wgpu_30::WGPUConfiguration;
 use slint::winit_030::winit::dpi::PhysicalPosition;
@@ -38,7 +39,7 @@ use slint::{
 };
 
 use crate::ui::{
-    DialogKind, FolderSetting, Hub, MainWindow, PopWindow, Popup, RowSetting, SideItem, Theme, View,
+    DialogKind, FolderSetting, Hub, MainWindow, Popup, RowSetting, SideItem, Theme, View,
 };
 pub use wiring::wire;
 
@@ -126,6 +127,7 @@ pub struct App {
     pub floating: floating::Floating,
     /// The player's own window, while it has one. The player's page is not open then.
     pop: Option<popout::Popout>,
+    mirrors: mirrors::Mirrors,
     /// The owner last clicked or typed there.
     used_pop: bool,
     /// The open question is there.
@@ -268,6 +270,7 @@ pub fn run(
         restart: false,
         floating: floating::Floating::new(),
         pop: None,
+        mirrors: mirrors::Mirrors::default(),
         used_pop: false,
         dialog_pop: false,
         wrapped: wrapped::State::new(),
@@ -294,12 +297,13 @@ pub fn run(
 
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, TICK, || with(App::tick));
-    if let Err(e) = hotkeys::on_unpin_shortcut(|| send(|a| a.set_pinned(false))) {
+    if let Err(e) = hotkeys::on_unpin_shortcut(|| send(App::unpin_all)) {
         with(move |a| a.notice(e));
     }
     with(|a| {
         a.library.refresh();
         a.start_player();
+        a.take_opened();
     });
     main.show().map_err(window_error)?;
     log::info!("interface made in {:?}", started.elapsed());
@@ -382,20 +386,15 @@ fn watch_window(window: &slint::Window, pop: bool) {
     });
 }
 
-/// The video is drawn just before the player's own window is.
-fn watch_pop_drawing(window: &PopWindow) -> Result<()> {
+/// For the other windows that show the video. It is drawn just before they are.
+fn watch_video_drawing(window: &slint::Window) -> Result<()> {
     let draw = |state, api: &GraphicsAPI<'_>| {
         if let (RenderingState::BeforeRendering, GraphicsAPI::WGPU30 { device, queue, .. }) =
             (state, api)
         {
-            try_now(|a| {
-                if a.pop.is_some() {
-                    a.draw_video(device, queue);
-                }
-            });
+            try_now(|a| a.draw_video(device, queue));
         }
     };
-    let window = window.window();
     window.set_rendering_notifier(draw).map_err(window_error)
 }
 
@@ -408,9 +407,7 @@ fn watch_drawing(main: &MainWindow, started: Instant) -> Result<()> {
             RenderingState::BeforeRendering => {
                 if let GraphicsAPI::WGPU30 { device, queue, .. } = api {
                     again = try_now(|a| {
-                        if a.pop.is_none() {
-                            a.draw_video(device, queue);
-                        }
+                        a.draw_video(device, queue);
                         a.draw_covers(device, queue)
                     })
                     .unwrap_or(false);
@@ -445,6 +442,7 @@ impl App {
         self.show_ffmpeg();
         self.show_page();
         self.set_up_updates();
+        self.show_opening();
     }
 
     // ---- pages ----
@@ -877,6 +875,35 @@ impl App {
         );
     }
 
+    // ---- opening videos from Windows ----
+
+    fn show_opening(&self) {
+        let on =
+            std::env::current_exe().is_ok_and(|app| opening::is_registered(opening::BASE, &app));
+        self.main.global::<Hub>().set_opens_videos(on);
+    }
+
+    /// Puts the app in Windows' list, and opens the page where the owner makes it the default.
+    pub fn set_up_opening(&mut self) {
+        let app = std::env::current_exe().map_err(AppError::from);
+        if let Err(e) = app.and_then(|app| opening::register(opening::BASE, &app)) {
+            return self.notice(e);
+        }
+        self.show_opening();
+        // It would open on the main monitor.
+        if test_place().is_none() {
+            opening::show_windows_settings();
+        }
+    }
+
+    pub fn stop_opening(&mut self) {
+        match opening::unregister(opening::BASE) {
+            Ok(()) => self.notice("Removed from Windows' list of video players"),
+            Err(e) => self.notice(e),
+        }
+        self.show_opening();
+    }
+
     // ---- thumbnails and details ----
 
     /// Gives the job list every video that still needs details or a thumbnail.
@@ -1170,7 +1197,9 @@ impl App {
     pub fn come_forward(&mut self) {
         let window = self.main.window();
         window.set_minimized(false);
-        window.with_winit_window(|w| w.focus_window());
+        if test_place().is_none() {
+            window.with_winit_window(|w| w.focus_window());
+        }
     }
 
     /// Shows a short message.
@@ -1187,6 +1216,7 @@ impl App {
     fn tick(&mut self) {
         self.player_tick();
         self.tick_wrapped();
+        self.tick_mirrors();
         if self
             .notice_until
             .is_some_and(|until| Instant::now() > until)

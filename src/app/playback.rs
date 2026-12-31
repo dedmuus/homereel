@@ -11,7 +11,7 @@ use homereel::error::Result;
 use homereel::library::now_ms;
 use homereel::library::scanner::Kind;
 use homereel::library::videos::{Video, compare_names};
-use homereel::platform::keep_awake;
+use homereel::platform::{keep_awake, opening};
 use homereel::player::PlayerEvent;
 use homereel::player::picture::{Picture, Pixels};
 use homereel::player::pipeline::{self, Pipeline};
@@ -27,6 +27,8 @@ pub const SPEEDS: [f64; 9] = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0];
 /// Some files that are not videos open to nothing, and give no error.
 const OPEN_LIMIT: Duration = Duration::from_secs(15);
 const SAVE_EVERY: Duration = Duration::from_secs(5);
+/// Files that Windows hands over within this time were chosen together.
+const TOGETHER: Duration = Duration::from_secs(2);
 /// One line in the queue panel.
 const QUEUE_LINE: f32 = 30.0;
 /// The most one step can add to the time watched, so sleep or a hang adds almost nothing.
@@ -101,6 +103,7 @@ pub struct Player {
     picture: Option<Picture>,
     stage: Stage,
     opened: Instant,
+    opened_from_windows: Option<Instant>,
     start: Duration,
     pub playing: bool,
     ended: bool,
@@ -139,6 +142,7 @@ impl Player {
             picture: None,
             stage: Stage::Opening,
             opened: Instant::now(),
+            opened_from_windows: None,
             start: Duration::ZERO,
             playing: false,
             ended: false,
@@ -207,7 +211,7 @@ impl App {
         let generation = self.player.generation.clone();
         std::thread::spawn(move || {
             let made = pipeline::init().and_then(|()| {
-                let sink = VideoSink::new(|| send(|a| a.screen().request_redraw()))?;
+                let sink = VideoSink::new(|| send(App::frame_ready))?;
                 let pipeline = Pipeline::new(&sink, move |event| {
                     let about = generation.load(Ordering::SeqCst);
                     send(move |a| a.player_event(about, event));
@@ -299,7 +303,8 @@ impl App {
         if entries.is_empty() {
             return;
         }
-        if self.player.media.is_none() {
+        // A file that is still being opened is in the queue already.
+        if self.player.media.is_none() && self.player.queue.current().is_none() {
             self.player.queue.set(entries, 0);
             self.player.playing = true;
             return self.open_current();
@@ -347,6 +352,23 @@ impl App {
             });
             Ok(())
         });
+    }
+
+    /// Files that Windows asked the app to open. Several chosen together come one by one, so the
+    /// first plays and the rest go to the queue.
+    pub fn take_opened(&mut self) {
+        let files = opening::collect(&self.paths.opening());
+        if files.is_empty() {
+            return;
+        }
+        let last = self.player.opened_from_windows.replace(Instant::now());
+        self.use_files(files, last.is_some_and(|l| l.elapsed() < TOGETHER));
+    }
+
+    /// The app was started again while it was open.
+    pub fn asked_again(&mut self) {
+        self.come_forward();
+        self.take_opened();
     }
 
     fn open_current(&mut self) {
@@ -473,7 +495,7 @@ impl App {
         if let Err(e) = result {
             log::warn!("{}: {e}", media.file.display());
         }
-        self.screen_hub().set_frame(Image::default());
+        self.show_frame(Image::default());
         self.hubs(|h| {
             h.set_media_name(media.name.as_str().into());
             h.set_media_kind(media.kind as i32);
@@ -514,7 +536,7 @@ impl App {
                 self.player.failures = 0;
                 self.player.stage = Stage::Running;
                 self.hubs(|h| h.set_loading(false));
-                self.screen_hub().set_frame(Image::from_rgba8(pixels));
+                self.show_frame(Image::from_rgba8(pixels));
             }
             Err(e) => {
                 let name = self.player.media.as_ref().map(|m| m.name.clone());
@@ -1001,6 +1023,7 @@ impl App {
     pub fn stop_player(&mut self) {
         self.save_position();
         self.close_pop();
+        self.close_mirrors(|_| true);
         let player = &mut self.player;
         player.request += 1;
         player.generation.fetch_add(1, Ordering::SeqCst);
@@ -1019,7 +1042,7 @@ impl App {
             h.set_has_media(false);
             h.set_loading(false);
         });
-        self.screen_hub().set_frame(Image::default());
+        self.show_frame(Image::default());
         self.update_title();
         if self.place.page == Page::Player {
             self.back();
@@ -1088,7 +1111,7 @@ impl App {
         });
     }
 
-    /// Called before each frame of the window with the video. Shows the newest video frame.
+    /// Called before each frame of a window that can show the video. Shows the newest video frame.
     pub fn draw_video(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let player = &mut self.player;
         let Some(frame) = player.sink.as_ref().and_then(|s| s.take_latest()) else {
@@ -1099,7 +1122,7 @@ impl App {
             return;
         }
         match player.importer.import(frame, device, queue) {
-            Ok(image) => self.screen_hub().set_frame(image),
+            Ok(image) => self.show_frame(image),
             Err(e) => log::error!("{e}"),
         }
     }
