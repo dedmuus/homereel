@@ -136,4 +136,21 @@ export component QueuePanel {
             }
         }
     }
+    if Hub.queue-drop: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+        Rectangle {
+            y: parent.height - self.height - 16px;
+            width: hint.preferred-width + 32px;
+            height: 36px;
+            border-radius: Theme.radius;
+            background: Theme.accent;
+            hint := Text {
+                text: "Drop to add to the queue";
+                color: Theme.on-accent;
+                font-size: Theme.font-small;
+            }
+        }
+    }
 }

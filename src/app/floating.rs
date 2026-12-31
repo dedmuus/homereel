@@ -4,13 +4,13 @@ use std::time::Instant;
 
 use homereel::error::Result;
 use homereel::platform::overlay::{Overlay, on_screen};
-use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::winit::window::WindowLevel;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, PhysicalPosition, Window};
 use windows::Win32::Foundation::HWND;
 
-use super::{App, FLOATING, IDLE_HIDE, Page};
+use super::{App, FLOATING, IDLE_HIDE, Page, drops};
 use crate::ui::{ControlsWindow, Hub, PillWindow, QueueWindow};
 
 /// Left click goes through these and back to the first.
@@ -243,6 +243,12 @@ impl App {
             .queue
             .window
             .on_title_dragged(|| super::with(|a| a.drag_queue()));
+        let mut files = drops::watch(drops::Target::Queue);
+        let queue = windows.queue.window.window();
+        queue.on_winit_window_event(move |_, event| {
+            files(event);
+            EventResult::Propagate
+        });
         self.floating.windows = Some(windows);
         self.sync_volume();
         self.sync_queue();

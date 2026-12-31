@@ -146,6 +146,8 @@ export global Hub {
 
     // ---- queue ----
     in property <bool> queue-open;
+    /// Files from Windows are held over the queue.
+    in property <bool> queue-drop;
     /// Only the rows on screen.
     in property <[QueueRow]> queue;
     in property <int> queue-count;

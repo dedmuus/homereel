@@ -1,6 +1,7 @@
 //! The app: one `App` on the interface thread, and everything that happens to it.
 
 mod browse;
+mod drops;
 mod floating;
 mod flow;
 mod menus;
@@ -41,6 +42,7 @@ use slint::{
 use crate::ui::{
     DialogKind, FolderSetting, Hub, MainWindow, Popup, RowSetting, SideItem, Theme, View,
 };
+use drops::Target;
 pub use wiring::wire;
 
 const HISTORY: usize = 50;
@@ -125,6 +127,7 @@ pub struct App {
     /// An update is in place, so the app opens again after it closes.
     pub restart: bool,
     pub floating: floating::Floating,
+    drops: drops::Drops,
     /// The player's own window, while it has one. The player's page is not open then.
     pop: Option<popout::Popout>,
     mirrors: mirrors::Mirrors,
@@ -269,6 +272,7 @@ pub fn run(
         updating: updating::Updating::default(),
         restart: false,
         floating: floating::Floating::new(),
+        drops: drops::Drops::default(),
         pop: None,
         mirrors: mirrors::Mirrors::default(),
         used_pop: false,
@@ -327,7 +331,7 @@ fn last_place(places: &mut Vec<Place>, open: bool) -> Option<Place> {
 /// The main window, or the player's own.
 fn watch_window(window: &slint::Window, pop: bool) {
     let mut pointer = (i32::MIN, i32::MIN);
-    let dropped = Rc::<RefCell<Vec<PathBuf>>>::default();
+    let mut files = drops::watch(if pop { Target::Pop } else { Target::Main });
     window.on_winit_window_event(move |_, event| {
         let used = match event {
             WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
@@ -368,19 +372,7 @@ fn watch_window(window: &slint::Window, pop: bool) {
                 }
                 return EventResult::PreventDefault;
             }
-            WindowEvent::DroppedFile(file) => {
-                // Each file comes on its own, so they are gathered first.
-                let first = dropped.borrow().is_empty();
-                dropped.borrow_mut().push(file.clone());
-                if first {
-                    let dropped = dropped.clone();
-                    Timer::single_shot(Duration::from_millis(50), move || {
-                        let files = dropped.take();
-                        with(move |a| a.dropped(files));
-                    });
-                }
-            }
-            _ => {}
+            _ => files(event),
         }
         EventResult::Propagate
     });
@@ -1024,25 +1016,6 @@ impl App {
             move || dialog.pick_files(),
             move |a, files| a.use_files(files, add),
         );
-    }
-
-    fn dropped(&mut self, files: Vec<PathBuf>) {
-        let (folders, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| f.is_dir());
-        if let Some(folder) = folders.into_iter().next() {
-            self.offer_folder(folder);
-        }
-        if files.is_empty() {
-            return;
-        }
-        // A drop on the open queue panel adds. Anywhere else plays.
-        let window = self.used();
-        let (at, size) = (window.position(), window.size());
-        let panel = at.x + size.width as i32 - (360.0 * window.scale_factor()) as i32;
-        let add = (self.place.page == Page::Player || self.in_pop())
-            && self.queue_open
-            && !self.floating.pinned
-            && platform::pointer().0 >= panel;
-        self.use_files(files, add);
     }
 
     fn open_dialog(&mut self, kind: DialogKind, title: &str, text: &str, ok: &str) {
