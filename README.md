@@ -50,16 +50,22 @@ The videos in these pictures were drawn for this page.
 
 ## Install
 
-1.  Install [GStreamer 1.28.10](https://gstreamer.freedesktop.org/data/pkg/windows/1.28.10/msvc/)
-    in `C:\gstreamer`, with the full install. The file is
-    `gstreamer-1.0-msvc-x86_64-1.28.10.exe`. Homereel plays videos with it.
-2.  Install [FFmpeg](https://ffmpeg.org/download.html). It makes the thumbnails and trims videos.
-    Add it to `PATH`, or choose its folder in Homereel's settings.
-3.  If Windows says `VCRUNTIME140.dll` is missing, install the
-    [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-4.  Download the zip from the
-    [latest release](https://github.com/dedmuus/homereel/releases/latest), unpack it, and open
-    `homereel.exe`. It is not digitally signed, so Windows may warn you the first time.
+1.  Download `Homereel-Setup.exe` from the
+    [latest release](https://github.com/dedmuus/homereel/releases/latest), and open it. It is not
+    digitally signed, so Windows may warn you: press **More info**, then **Run anyway**.
+2.  Press **Next** until it is done. It needs no administrator, unless Windows is missing
+    Microsoft's Visual C++ runtime.
+
+The installer also downloads the two programs that Homereel uses, up to 650 MB in all:
+[GStreamer](https://gstreamer.freedesktop.org) plays the videos, and [FFmpeg](https://ffmpeg.org)
+makes the thumbnails and trims. Both come from their own download pages, are checked, and are kept
+in Homereel's folder, so copies you already have are not touched. Everything takes about 600 MB.
+
+To uninstall, open Windows' **Settings**, then **Apps**. GStreamer and FFmpeg go with it. Your
+videos stay, and so does your library, in `%LOCALAPPDATA%\Homereel`.
+
+**If you used the zip before**, run the installer once and delete the old folder. Your library is
+kept.
 
 The rest of this page is for building the app yourself.
 
@@ -70,7 +76,7 @@ Open **Settings** and press **Check for updates**. If there is a new version, th
 stays as it is. To have Homereel look by itself, tick **Check for updates when Homereel opens**.
 It is off at first. Only GitHub is contacted, and nothing about your library is sent.
 
-Version 0.1.0 cannot do this yet, so download the next version by hand once.
+Version 0.1.0 cannot do this yet, so run the installer of a newer version once.
 
 ## What You Need to Build It
 
@@ -115,7 +121,18 @@ cargo run --release
 ```
 
 The built app is `target\release\homereel.exe`. It loads GStreamer from
-`C:\gstreamer\bin`, or from `PATH`.
+its own folder, then `C:\gstreamer\bin`, then `PATH`.
+
+## Make the Installer
+
+Install [Inno Setup 6.7](https://jrsoftware.org/isinfo.php), build the app, then run:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\homereel.iss
+```
+
+If Inno Setup was installed for all users, it is in `C:\Program Files (x86)\Inno Setup 6`. The
+installer is `target\installer\Homereel-Setup.exe`.
 
 ## Test
 
@@ -245,6 +262,6 @@ The parts under Credits have their own licenses.
 
     [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 *   **Playback**: [GStreamer](https://gstreamer.freedesktop.org). The license texts for it
-    and its plugins are in `C:\gstreamer\share\licenses`.
+    and its plugins are in `share\licenses` in its folder.
 *   **Thumbnails, file details, and trimming**: [FFmpeg](https://ffmpeg.org), run as a separate
     program. Its license depends on the build. `ffmpeg -L` shows it.

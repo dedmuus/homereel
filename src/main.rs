@@ -12,12 +12,13 @@ use std::time::Instant;
 
 use homereel::error::{AppError, Result};
 use homereel::library::db;
-use homereel::paths::AppPaths;
+use homereel::paths::{AppPaths, own_folder};
 use homereel::platform::single::SingleCopy;
 use homereel::platform::{graphics, opening};
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use simplelog::{ConfigBuilder, LevelFilter, WriteLogger};
 
+/// Used when the app was not put here by its installer, such as during development.
 const GSTREAMER: &str = r"C:\gstreamer\bin";
 
 /// The log starts again after it reaches this size.
@@ -50,7 +51,8 @@ fn open_again(app: &Path) -> Result<()> {
 /// before Windows has been restarted. Its own helper programs get the same PATH.
 fn find_gstreamer() -> Result<()> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let mut folders = vec![std::path::PathBuf::from(GSTREAMER)];
+    let own = own_folder().map(|f| f.join(r"gstreamer\bin"));
+    let mut folders: Vec<_> = own.into_iter().chain([PathBuf::from(GSTREAMER)]).collect();
     folders.extend(std::env::split_paths(&path));
     if !folders
         .iter()

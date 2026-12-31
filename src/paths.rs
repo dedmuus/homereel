@@ -90,12 +90,19 @@ pub struct Ffmpeg {
     pub ffprobe: PathBuf,
 }
 
-/// Looks in the chosen folder, then everywhere in `PATH`.
+/// The folder of `homereel.exe`. The installer puts GStreamer and FFmpeg there too.
+pub fn own_folder() -> Option<PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
+}
+
+/// Looks in the chosen folder, then in the app's own, then everywhere in `PATH`.
 pub fn find_ffmpeg(chosen: &str) -> Option<Ffmpeg> {
     let path = std::env::var_os("PATH").unwrap_or_default();
+    let own = own_folder().map(|f| f.join("ffmpeg"));
     std::iter::once(PathBuf::from(chosen))
         .filter(|p| !p.as_os_str().is_empty())
         .flat_map(|p| [p.clone(), p.join("bin")])
+        .chain(own)
         .chain(std::env::split_paths(&path))
         .map(|dir| Ffmpeg {
             ffmpeg: dir.join("ffmpeg.exe"),

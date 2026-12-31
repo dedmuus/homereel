@@ -45,7 +45,7 @@ impl fmt::Display for AppError {
             Self::ShortcutTaken => write!(f, "Ctrl+Alt+P is already used by another app"),
             Self::GStreamerMissing => write!(
                 f,
-                "GStreamer was not found. Homereel needs it in C:\\gstreamer to play videos."
+                "GStreamer was not found. Homereel needs it to play videos. Run the Homereel installer again."
             ),
             Self::NoRecycleBin => write!(
                 f,
