@@ -840,11 +840,11 @@ impl App {
 
     /// Shows a blurred copy of a vertical video beside it, in every window, or black.
     pub fn toggle_blur_sides(&mut self) {
-        let on = !self.settings.blur_sides;
+        // A zoomed picture has no sides, so choosing this leaves the zoom.
+        let on = self.player.fill || !self.settings.blur_sides;
         self.settings.blur_sides = on;
         self.settings_changed = true;
-        // A zoomed picture has no sides.
-        if on && self.player.fill {
+        if self.player.fill {
             self.set_fill(false);
         }
         // A paused video gets no new frame.
@@ -853,6 +853,22 @@ impl App {
             "Blurred sides on vertical videos"
         } else {
             "Black sides on vertical videos"
+        });
+    }
+
+    /// Shows a vertical video several times beside itself, in every window, or once.
+    pub fn toggle_side_by_side(&mut self) {
+        let on = self.player.fill || !self.settings.side_by_side;
+        self.settings.side_by_side = on;
+        self.settings_changed = true;
+        if self.player.fill {
+            self.set_fill(false);
+        }
+        self.show_frame(self.screen_hub().get_frame());
+        self.notice(if on {
+            "Vertical videos side by side"
+        } else {
+            "Vertical videos once"
         });
     }
 

@@ -144,9 +144,14 @@ impl App {
 
     /// What to do with the space beside the picture, the same in every window.
     fn side_choices(&self, menu: &mut Menu) {
-        menu.choice("Blur the sides of vertical videos", App::toggle_blur_sides)
-            .checked = self.settings.blur_sides;
         let fill = self.player.fill;
+        menu.choice("Blur the sides of vertical videos", App::toggle_blur_sides)
+            .checked = self.settings.blur_sides && !fill;
+        menu.choice(
+            "Show vertical videos side by side",
+            App::toggle_side_by_side,
+        )
+        .checked = self.settings.side_by_side && !fill;
         menu.choice("Zoom in to fill the window", move |a| a.set_fill(!fill))
             .checked = fill;
         menu.divider();

@@ -155,6 +155,7 @@ impl App {
         let hub = small.window.global::<Hub>();
         hub.set_frame(self.screen_hub().get_frame());
         hub.set_backdrop(self.screen_hub().get_backdrop());
+        hub.set_side_by_side(self.screen_hub().get_side_by_side());
         hub.set_fill(self.player.fill);
         small.overlay.set_fullscreen(true);
         small.overlay.cover(area);
@@ -282,14 +283,17 @@ impl App {
             None
         });
         let backdrop = backdrop.unwrap_or_default();
+        let side_by_side = self.settings.side_by_side && self.player.is_video();
         for mirror in &self.mirrors.open {
             let hub = mirror.hub();
             hub.set_frame(frame.clone());
             hub.set_backdrop(backdrop.clone());
+            hub.set_side_by_side(side_by_side);
         }
         let hub = self.screen_hub();
         hub.set_frame(frame);
         hub.set_backdrop(backdrop);
+        hub.set_side_by_side(side_by_side);
     }
 
     /// A new frame is waiting. The first window to draw brings it to all of them, so the copies

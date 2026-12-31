@@ -1,0 +1,27 @@
+import { Hub } from "../hub.slint";
+
+/// The video, with what fills the space beside it. Every copy shows the same frame.
+export component Picture {
+    property <float> shape: Hub.frame.height > 0 ? Hub.frame.width / Hub.frame.height : 1;
+    // Whole pixels, so no line shows between two copies.
+    property <length> each: max(1phx, floor(root.height * root.shape / 1phx) * 1phx);
+    property <int> copies: Hub.side-by-side && !Hub.fill && root.shape < 1 ? clamp(floor(root.width / root.each), 1, 9) : 1;
+    property <length> first: round((root.width - root.copies * root.each) / 2 / 1phx) * 1phx;
+    if Hub.backdrop.width > 0: Image { width: 100%; height: 100%; source: Hub.backdrop; image-fit: cover; }
+    if root.copies == 1: Image {
+        width: 100%;
+        height: 100%;
+        source: Hub.frame;
+        image-fit: Hub.fill ? cover : contain;
+    }
+    if root.copies > 1: Rectangle {
+        for i in root.copies: Image {
+            x: root.first + i * root.each;
+            y: 0px;
+            width: root.each;
+            height: 100%;
+            source: Hub.frame;
+            image-fit: fill;
+        }
+    }
+}

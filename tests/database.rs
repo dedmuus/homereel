@@ -108,7 +108,8 @@ fn settings_are_remembered() {
     settings.sort = Sort::Length;
     settings.cover_flow = true;
     settings.sidebar_visible = false;
-    settings.blur_sides = true;
+    settings.blur_sides = false;
+    settings.side_by_side = true;
     // On a screen to the left of the main one.
     settings.pill_at = Some((-1500, 40));
     settings.random_left_out = vec![(1, "Videos\\Old".into())];
