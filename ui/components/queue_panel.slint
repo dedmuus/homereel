@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Hub } from "../hub.slint";
-import { Icon, IconButton, Scroller } from "icon_button.slint";
+import { Icon, IconButton, Scroller, TextButton } from "icon_button.slint";
 
 /// The same list in the main window and in its own window.
 export component QueuePanel {
@@ -33,9 +33,21 @@ export component QueuePanel {
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 8px;
+                spacing: 2px;
                 VerticalLayout { alignment: center; Icon { shape: Icons.queue; color: Theme.accent; } }
                 Text { text: "Queue"; color: Theme.accent; font-size: Theme.font; vertical-alignment: center; }
                 Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    TextButton {
+                        text: "Clear";
+                        enabled: Hub.queue-count > 0;
+                        clicked => {
+                            Hub.queue-clear();
+                            root.chosen = -1;
+                        }
+                    }
+                }
                 VerticalLayout { alignment: center; IconButton { shape: Icons.close; label: "Close the queue"; clicked => { Hub.toggle-queue(); } } }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.hover; }

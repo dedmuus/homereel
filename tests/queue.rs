@@ -10,6 +10,7 @@ fn entry(n: i64) -> Entry {
         length: 0,
         available: true,
         place: None,
+        added: false,
     }
 }
 
@@ -87,9 +88,12 @@ fn shuffle_mixes_what_comes_next_and_can_be_undone() {
     q.go_to(next);
     let playing = q.current().unwrap().name.clone();
     q.add(vec![entry(99)]);
+    assert_eq!(name(&q, q.next()).unwrap(), "99");
     q.set_shuffled(false);
-    assert_eq!(names(&q)[..40], before);
-    assert_eq!(names(&q)[40], "99");
+    assert_eq!(name(&q, q.next()).unwrap(), "99");
+    let mut after = names(&q);
+    after.retain(|n| n != "99");
+    assert_eq!(after, before);
     assert_eq!(q.current().unwrap().name, playing);
 }
 
@@ -188,4 +192,67 @@ fn random_mode_plays_every_other_video_once() {
     played.sort();
     played.dedup();
     assert_eq!(played.len(), 20);
+}
+
+#[test]
+fn what_the_owner_added_stays_when_another_video_is_played() {
+    let mut q = queue(3, 1);
+    q.add(vec![entry(70)]);
+    q.add(vec![entry(71), entry(72)]);
+    assert_eq!(names(&q), ["0", "1", "70", "71", "72", "2"]);
+    q.go_to(q.next().unwrap());
+    // 70 plays now, so it counts as played. The others come after the new video.
+    q.set((10..14).map(entry).collect(), 2);
+    assert_eq!(names(&q), ["10", "11", "70", "12", "71", "72", "13"]);
+    assert_eq!(q.current().unwrap().name, "12");
+
+    // The same when nothing plays any more.
+    q.stop();
+    assert_eq!(names(&q), ["70", "71", "72"]);
+    assert!(q.current().is_none());
+    assert_eq!(name(&q, q.next()).unwrap(), "71");
+    q.set((10..12).map(entry).collect(), 0);
+    assert_eq!(names(&q), ["70", "10", "71", "72", "11"]);
+
+    q.clear();
+    assert!(q.entries().is_empty() && q.current().is_none() && q.next().is_none());
+    q.set((10..12).map(entry).collect(), 0);
+    assert_eq!(names(&q), ["10", "11"]);
+}
+
+#[test]
+fn playing_a_video_the_owner_added_does_not_add_it_twice() {
+    let mut q = queue(2, 0);
+    q.add(vec![entry(11), entry(70), entry(13)]);
+    q.set((10..15).map(entry).collect(), 3);
+    assert_eq!(names(&q), ["10", "12", "11", "70", "13", "14"]);
+    assert_eq!(q.current().unwrap().name, "13");
+    q.set((10..15).map(entry).collect(), 1);
+    assert_eq!(names(&q), ["10", "11", "70", "13", "12", "14"]);
+    assert_eq!(name(&q, q.next()).unwrap(), "70");
+}
+
+#[test]
+fn what_the_owner_added_comes_before_the_random_rest() {
+    let mut q = queue(2, 0);
+    q.set_shuffled(true);
+    q.add(vec![entry(70), entry(71)]);
+    q.set((10..40).map(entry).collect(), 5);
+    assert!(q.is_shuffled());
+    assert_eq!(names(&q)[..3], ["15", "70", "71"]);
+    assert_eq!(names(&q).len(), 32);
+    q.set_shuffled(false);
+    assert_eq!(names(&q)[4..9], ["14", "15", "70", "71", "16"]);
+
+    // Folders that random mode leaves out do not count for what the owner added.
+    q.set_left_out(vec![(1, "v".into())]);
+    q.clear();
+    q.add(vec![entry_in("v", 80)]);
+    q.set_random(
+        (0..6)
+            .map(|n| entry_in(["v", "w"][n as usize % 2], n))
+            .collect(),
+    );
+    assert_eq!(names(&q)[1], "80");
+    assert_eq!(names(&q).len(), 4);
 }

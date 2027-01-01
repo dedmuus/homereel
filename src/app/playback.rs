@@ -309,9 +309,10 @@ impl App {
         }
         // A file that is still being opened is in the queue already.
         if self.player.media.is_none() && self.player.queue.current().is_none() {
-            self.player.queue.set(entries, 0);
-            self.player.playing = true;
-            return self.open_current();
+            if let Some(first) = self.player.queue.add(entries) {
+                self.play_queue_row(first);
+            }
+            return;
         }
         let count = entries.len();
         self.player.queue.add(entries);
@@ -338,6 +339,7 @@ impl App {
                     length: 0,
                     available: true,
                     place: None,
+                    added: false,
                 }));
             }
             send(move |a| {
@@ -1071,7 +1073,7 @@ impl App {
         (player.picture, player.media, player.waiting) = (None, None, None);
         player.viewing = None;
         player.stage = Stage::Opening;
-        player.queue.clear();
+        player.queue.stop();
         self.sync_queue();
         self.check_like();
         self.close_trim();
@@ -1235,6 +1237,12 @@ impl App {
         self.sync_queue();
     }
 
+    pub fn clear_queue(&mut self) {
+        self.player.queue.clear();
+        self.scroll_queue();
+        self.sync_queue();
+    }
+
     pub fn sort_queue(&mut self) {
         self.player
             .queue
@@ -1294,6 +1302,7 @@ pub fn entry(video: &Video) -> Entry {
             0
         },
         available: video.is_playable(),
+        added: false,
         place: Some((video.drive, video.path.clone())),
     }
 }

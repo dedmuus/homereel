@@ -25,6 +25,8 @@ pub struct Entry {
     pub available: bool,
     /// Its drive and path. `None` for a file outside the library.
     pub place: Option<Place>,
+    /// The owner put it in the queue. It stays until they take it out or clear the queue.
+    pub added: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -81,46 +83,130 @@ impl Queue {
         self.original.is_some()
     }
 
-    /// Replaces the queue. In random mode, `start` comes first and the rest is mixed.
-    pub fn set(&mut self, entries: Vec<Entry>, start: usize) {
-        self.entries.clear();
-        self.held.clear();
+    /// Plays `start` and replaces the list around it. The videos the owner added stay: the
+    /// ones that still have to play come right after it. In random mode, the rest is mixed.
+    pub fn set(&mut self, mut entries: Vec<Entry>, start: usize) {
         let shuffled = self.original.take().is_some();
-        self.add(entries);
-        self.current = self.entries.get(start).map(|e| e.id);
-        self.place = start;
-        if shuffled {
-            self.start_random();
-        }
-    }
-
-    /// Turns random mode on and replaces the queue with the available entries, from any of
-    /// them. Turning it off gives the order they came in.
-    pub fn set_random(&mut self, mut entries: Vec<Entry>) {
-        entries.retain(|e| e.available);
-        self.original = None;
-        self.entries.clear();
         self.held.clear();
-        self.current = None;
-        self.add(entries);
-        self.start_random();
-        self.current = self.entries.first().map(|e| e.id);
-        self.place = 0;
-    }
-
-    pub fn add(&mut self, entries: Vec<Entry>) {
-        for mut entry in entries {
-            self.last_id += 1;
-            entry.id = self.last_id;
-            if let Some(original) = &mut self.original {
-                original.push(entry.id);
-            }
+        if start >= entries.len() {
+            return self.clear_keeping(shuffled);
+        }
+        let (mut done, mut rest) = self.take_added();
+        // The chosen video may be one of them. Then the queue goes on from there.
+        let chosen = entries[start].item.clone();
+        let same = |e: &Entry| e.item == chosen;
+        let own = if let Some(n) = rest.iter().position(same) {
+            let after = rest.split_off(n + 1);
+            let own = rest.pop();
+            done.append(&mut rest);
+            rest = after;
+            own
+        } else if let Some(n) = done.iter().rposition(same) {
+            let mut after = done.split_off(n + 1);
+            after.append(&mut rest);
+            rest = after;
+            done.pop()
+        } else {
+            None
+        };
+        let mut after = entries.split_off(start + 1);
+        let current = self.with_id(entries.remove(start));
+        let current = own.unwrap_or(current);
+        // A video the owner added does not play a second time as part of the list.
+        for list in [&mut entries, &mut after] {
+            let added = |e: &Entry| done.iter().chain(&rest).any(|own| own.item == e.item);
+            list.retain(|e| e.item != chosen && !added(e));
+        }
+        self.current = Some(current.id);
+        for entry in entries {
+            let entry = self.with_id(entry);
             self.entries.push(entry);
         }
+        self.entries.append(&mut done);
+        self.entries.push(current);
+        self.entries.append(&mut rest);
+        for entry in after {
+            let entry = self.with_id(entry);
+            self.entries.push(entry);
+        }
+        self.place = self.position().unwrap_or(0);
+        if shuffled {
+            self.start_random(true);
+        }
     }
 
+    /// Turns random mode on and plays the available entries, starting with any of them.
+    /// Turning it off gives the order they came in.
+    pub fn set_random(&mut self, mut entries: Vec<Entry>) {
+        entries.retain(|e| e.available);
+        let kept: Vec<usize> = (0..entries.len())
+            .filter(|n| !self.leaves_out(&entries[*n]))
+            .collect();
+        let any = random(&mut seed()) as usize;
+        let start = match kept.len() {
+            0 => any % entries.len().max(1),
+            count => kept[any % count],
+        };
+        self.original = Some(Vec::new());
+        self.set(entries, start);
+    }
+
+    /// Adds what the owner chose. It plays after the current video and after what they added
+    /// before it. Gives the first new entry.
+    pub fn add(&mut self, entries: Vec<Entry>) -> Option<u64> {
+        let from = self.position().map_or(self.place, |p| p + 1);
+        let from = from.min(self.entries.len());
+        let own = self.entries[from..].iter().take_while(|e| e.added).count();
+        let first = self.last_id + 1;
+        for (at, entry) in (from + own..).zip(entries) {
+            let mut entry = self.with_id(entry);
+            entry.added = true;
+            if let Some(original) = &mut self.original {
+                let before = at.checked_sub(1).map(|n| self.entries[n].id);
+                let place = original.iter().position(|id| Some(*id) == before);
+                original.insert(place.map_or(0, |p| p + 1), entry.id);
+            }
+            self.entries.insert(at, entry);
+        }
+        (self.last_id >= first).then_some(first)
+    }
+
+    /// Empties it, also of what the owner added. What plays goes on.
     pub fn clear(&mut self) {
-        self.set(Vec::new(), 0);
+        self.entries.clear();
+        self.clear_keeping(self.is_shuffled());
+    }
+
+    /// Nothing plays any more. Only what the owner added stays.
+    pub fn stop(&mut self) {
+        self.clear_keeping(self.is_shuffled());
+    }
+
+    fn clear_keeping(&mut self, shuffled: bool) {
+        let (mut done, mut rest) = self.take_added();
+        self.held.clear();
+        self.place = done.len();
+        self.entries.append(&mut done);
+        self.entries.append(&mut rest);
+        self.current = None;
+        self.original = shuffled.then(|| self.ids());
+    }
+
+    /// Empties the list, and gives what the owner added: up to the current video, and after it.
+    fn take_added(&mut self) -> (Vec<Entry>, Vec<Entry>) {
+        let next = self.position().map_or(self.place, |p| p + 1);
+        let next = next.min(self.entries.len());
+        let mut rest = self.entries.split_off(next);
+        let mut done = std::mem::take(&mut self.entries);
+        done.retain(|e| e.added);
+        rest.retain(|e| e.added);
+        (done, rest)
+    }
+
+    fn with_id(&mut self, mut entry: Entry) -> Entry {
+        self.last_id += 1;
+        entry.id = self.last_id;
+        entry
     }
 
     pub fn go_to(&mut self, id: u64) {
@@ -178,7 +264,7 @@ impl Queue {
             return;
         }
         if on {
-            self.start_random();
+            self.start_random(false);
         } else if let Some(original) = self.original.take() {
             self.entries.append(&mut self.held);
             self.entries
@@ -195,23 +281,31 @@ impl Queue {
         self.set_shuffled(on);
     }
 
-    /// The current entry stays first. If every entry is in a folder that is left out, that
-    /// folder was chosen on purpose, so all of them play.
-    fn start_random(&mut self) {
+    /// The current entry stays first. With `keep_added`, what the owner added keeps its order
+    /// around it. If every other entry is in a folder that is left out, that folder was chosen
+    /// on purpose, so all of them play.
+    fn start_random(&mut self, keep_added: bool) {
         self.original = Some(self.ids());
-        let current = self.position().map(|p| self.entries.remove(p));
-        let left_out = |e: &Entry| {
-            e.place.as_ref().is_some_and(|(drive, path)| {
+        let current = self.current;
+        let stays = |e: &mut Entry| Some(e.id) == current || keep_added && e.added;
+        let front: Vec<Entry> = self.entries.extract_if(.., stays).collect();
+        let mut listed = self.entries.iter().chain(&front).filter(|e| !e.added);
+        if !listed.all(|e| self.leaves_out(e)) {
+            let all = std::mem::take(&mut self.entries);
+            (self.held, self.entries) = all.into_iter().partition(|e| self.leaves_out(e));
+        }
+        self.mix(0);
+        self.entries.splice(0..0, front);
+        self.place = self.position().unwrap_or(0);
+    }
+
+    /// Random mode never leaves out what the owner added.
+    fn leaves_out(&self, entry: &Entry) -> bool {
+        !entry.added
+            && entry.place.as_ref().is_some_and(|(drive, path)| {
                 let mut folders = self.left_out.iter();
                 folders.any(|(d, folder)| d == drive && holds(folder, path))
             })
-        };
-        if !self.entries.iter().chain(&current).all(left_out) {
-            self.held = self.entries.extract_if(.., |e| left_out(e)).collect();
-        }
-        self.mix(0);
-        self.entries.splice(0..0, current);
-        self.place = 0;
     }
 
     pub fn remove(&mut self, id: u64) {

@@ -174,6 +174,7 @@ fn wire_player(hub: &Hub<'_>) {
         });
     });
     hub.on_queue_sort(|| with(App::sort_queue));
+    hub.on_queue_clear(|| with(App::clear_queue));
     hub.on_queue_add(|| with(|a| a.open_files(true)));
 
     hub.on_trim_set_start(|| with(App::trim_start));
