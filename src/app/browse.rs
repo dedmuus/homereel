@@ -416,14 +416,14 @@ impl App {
         self.show_jump();
     }
 
-    /// Marks the place that is at the top of the page.
+    /// Marks the place at the top of the page, or just below it.
     fn show_jump(&self) {
         let grid = &self.grid;
         let now = match grid.jumped {
             Some((index, top)) if (top - grid.view.top).abs() < 1.0 => index,
             _ => grid
                 .jumps
-                .partition_point(|at| *at <= grid.view.top + 1.0)
+                .partition_point(|at| *at <= grid.view.top + HEADER)
                 .saturating_sub(1),
         };
         self.main.global::<Hub>().set_jump_now(now as i32);

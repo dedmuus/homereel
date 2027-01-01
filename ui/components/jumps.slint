@@ -119,120 +119,82 @@ export component JumpBar {
     }
 }
 
-/// Half a wheel at the side of a long page, with a folder on each spoke. Only its rim shows
-/// until the mouse is there.
+/// A wheel seen from its edge, as tall as the page: a line of ticks that turns as the page
+/// scrolls. The names show beside them while the mouse is there.
 export component JumpWheel {
-    property <length> radius: clamp(root.height * 0.47, 130px, 300px);
-    /// A small wheel needs wider gaps, or the names would touch.
-    property <angle> step: 10deg * (300px / root.radius);
+    property <length> radius: max(1px, root.height / 2 - 6px);
+    /// Two names are this far apart in the middle, and closer towards the ends.
+    property <angle> step: 32px / root.radius * 57.3deg;
+    property <length> reach: 190px;
     property <bool> open;
-    property <length> middle-x: root.open ? root.width : root.width + root.radius - 16px;
-    animate middle-x { duration: Theme.quick * 1.5; easing: ease-out; }
-    property <length> middle-y: root.height / 2;
-    /// The place at the pointer. In between two places while the wheel turns.
+    /// How far the names have come out, from 0 to 1.
+    property <float> shown: root.open ? 1 : 0;
+    animate shown { duration: Theme.quick * 1.5; easing: ease-out; }
+    /// The place at the middle. In between two places while the wheel turns.
     property <float> turn: root.dragging ? root.held : Hub.jump-now;
     animate turn { duration: root.dragging ? 0ms : Theme.quick * 1.5; easing: ease-out; }
     property <int> nearest: round(root.turn);
     property <bool> dragging;
     property <float> held;
-    property <length> out-x: root.middle-x - touch.x - touch.mouse-x;
-    property <length> out-y: touch.y + touch.mouse-y - root.middle-y;
-    property <length> distance: sqrt((root.out-x / 1px) * (root.out-x / 1px) + (root.out-y / 1px) * (root.out-y / 1px)) * 1px;
-    property <angle> direction: atan2(root.out-y / 1px, root.out-x / 1px);
-    property <bool> on-wheel: touch.has-hover && root.distance <= root.radius;
+    property <angle> direction: asin(clamp((touch.mouse-y - root.height / 2) / root.radius, -1, 1));
     /// The place the mouse points at, or -1.
-    property <int> aim: !root.open || !root.on-wheel || root.dragging || root.distance < root.radius * 0.2 ? -1
-        : root.valid(round(root.turn + root.direction / root.step));
-    property <int> named: root.aim >= 0 ? root.aim : root.nearest;
+    property <int> aim: !root.open || !touch.has-hover || root.dragging ? -1 : root.valid(round(root.turn + root.direction / root.step));
     pure function valid(index: int) -> int { index >= 0 && index < Hub.jumps.length ? index : -1 }
 
     Timer { interval: 60ms; running: touch.has-hover && !root.open; triggered => { root.open = true; } }
-    Timer { interval: 300ms; running: root.open && !root.on-wheel && !touch.pressed; triggered => { root.open = false; } }
+    Timer { interval: 250ms; running: root.open && !touch.has-hover && !touch.pressed; triggered => { root.open = false; } }
 
+    // Darkens the pictures behind the names, without an edge.
     Rectangle {
-        x: root.middle-x - root.radius;
-        y: root.middle-y - root.radius;
-        width: root.radius * 2;
-        height: root.radius * 2;
-        border-radius: root.radius;
-        border-width: 1px;
-        border-color: Theme.divider;
-        background: root.open ? #1c1c1cf8 : Theme.window;
+        x: parent.width - self.width;
+        width: root.reach + 50px;
+        opacity: root.shown;
+        background: @linear-gradient(90deg, #2b2a2900 0%, #2b2a29e0 35%, #2b2a29fa 65%, #2b2a29 100%);
     }
-    for slot in 19: Rectangle {
-        property <int> index: root.nearest + slot - 9;
-        property <float> away: abs(self.index - root.turn);
+    for slot in 41: spoke := Rectangle {
+        property <int> index: root.nearest + slot - 20;
+        property <angle> lean: clamp((self.index - root.turn) * root.step, -90deg, 90deg);
+        /// 1 in the middle, and 0 where the wheel turns away.
+        property <float> facing: cos(self.lean);
         property <bool> now: self.index == root.nearest;
-        visible: self.index >= 0 && self.index < Hub.jumps.length;
-        opacity: clamp(1.1 - self.away * (root.step / 90deg), 0, 1);
-        x: root.middle-x - root.radius;
-        y: root.middle-y - self.height / 2;
-        width: root.radius;
-        height: 26px;
-        transform-origin: { x: self.width, y: self.height / 2 };
-        transform-rotation: (root.turn - self.index) * root.step;
+        property <bool> aimed: self.index == root.aim;
+        /// Ticks grow towards the mouse.
+        property <float> swell: root.aim < 0 ? 0 : max(0, 1 - abs(self.index - root.aim) / 4);
+        visible: self.index >= 0 && self.index < Hub.jumps.length && self.facing > 0.12;
+        opacity: clamp(self.facing * 1.15, 0, 1);
+        x: 0px;
+        y: root.height / 2 + root.radius * sin(self.lean) - self.height / 2;
+        width: parent.width;
+        height: 26px * self.facing;
         accessible-role: button;
         accessible-label: Hub.jumps[self.index].title;
         accessible-action-default => { Hub.jump-to(self.index); }
         Rectangle {
-            x: 4px;
-            width: parent.now ? 10px : 6px;
-            height: parent.now ? 3px : 2px;
-            border-radius: 1px;
-            background: parent.now ? Theme.accent : Theme.text-idle;
+            x: parent.width - self.width - 5px;
+            width: spoke.now ? 16px : 7px + 6px * spoke.swell;
+            height: spoke.now ? 2px : 1px;
+            background: spoke.now ? Theme.accent : spoke.aimed ? Theme.text-bright : Theme.text-idle;
+            animate width { duration: Theme.quick; easing: ease-out; }
         }
-        if root.middle-x < root.width + root.radius - 20px: Text {
-            x: 22px;
-            width: root.radius * 0.56;
+        if root.shown > 0 && spoke.facing > 0.3: Text {
+            // Only the name under the mouse may be long.
+            width: min(self.preferred-width, spoke.aimed ? root.reach + 20px : root.reach - 50px);
+            x: parent.width - self.width - 30px + 8px * (1 - root.shown);
             height: 100%;
-            text: Hub.jumps[parent.index].title;
-            color: parent.now ? Theme.accent : parent.index == root.aim ? Theme.text-bright : Theme.text-item;
-            font-size: parent.now ? 16px : 13px;
+            opacity: root.shown;
+            text: Hub.jumps[spoke.index].title;
+            color: spoke.now ? Theme.accent : spoke.aimed ? Theme.text-bright : Theme.text-item;
+            font-size: 14px * max(0.65, spoke.facing);
             vertical-alignment: center;
             overflow: elide;
-        }
-    }
-    // The middle of the wheel, with the letter.
-    Rectangle {
-        x: root.middle-x - self.width / 2;
-        y: root.middle-y - self.height / 2;
-        width: root.radius * 0.4;
-        height: self.width;
-        border-radius: self.width / 2;
-        background: Theme.down;
-        Text {
-            x: 0px;
-            width: parent.width / 2;
-            text: Hub.jumps[root.named].letter;
-            color: Theme.text-bright;
-            font-size: 24px;
-            horizontal-alignment: center;
-        }
-    }
-    // The whole name, which may be too long for its spoke.
-    if root.open && Hub.jumps.length > 0: Rectangle {
-        x: max(8px, root.middle-x - root.radius - self.width - 12px);
-        y: root.middle-y - self.height / 2;
-        width: min(label.preferred-width, max(80px, root.width - root.radius - 28px));
-        height: 34px;
-        border-radius: 6px;
-        background: #0c0c0cf2;
-        label := HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 10px;
-            Text { text: Hub.jumps[root.named].title; color: Theme.text-bright; font-size: 15px; vertical-alignment: center; overflow: elide; }
-            Text { text: Hub.jumps[root.named].detail; color: Theme.text-idle; font-size: 13px; vertical-alignment: center; }
         }
     }
     touch := TouchArea {
         property <angle> from;
         property <float> from-turn;
         property <length> rolled;
-        x: root.open ? parent.width - root.radius : parent.width - 26px;
-        y: root.middle-y - self.height / 2;
-        width: parent.width - self.x;
-        height: root.open ? root.radius * 2 : root.radius * 0.72;
+        x: parent.width - self.width;
+        width: root.open ? root.reach : 26px;
         mouse-cursor: root.aim >= 0 ? pointer : default;
         pointer-event(e) => {
             if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
@@ -250,7 +212,7 @@ export component JumpWheel {
             if e.kind == PointerEventKind.cancel { root.dragging = false; }
         }
         moved => {
-            if !root.dragging && abs((root.direction - self.from) / 1deg) > 3 { root.dragging = true; }
+            if !root.dragging && abs(self.mouse-y - self.pressed-y) > 8px { root.dragging = true; }
             if root.dragging {
                 root.held = clamp(self.from-turn + (self.from - root.direction) / root.step, 0, Hub.jumps.length - 1);
                 if round(root.held) != Hub.jump-now { Hub.jump-to(round(root.held)); }
