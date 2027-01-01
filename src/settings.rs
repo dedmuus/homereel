@@ -90,7 +90,7 @@ impl Settings {
                 .unwrap_or_default(),
             grouped: get("grouped")?.as_deref() != Some("false"),
             sidebar_visible: get("sidebar_visible")?.as_deref() != Some("false"),
-            wheel: get("wheel")?.as_deref() == Some("true"),
+            wheel: get("wheel")?.as_deref() != Some("false"),
             blur_sides: get("side_blur")?.as_deref() != Some("false"),
             side_by_side: get("side_by_side")?.as_deref() == Some("true"),
             pill_at: get("pill_at")?.and_then(|v| {
