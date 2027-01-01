@@ -332,15 +332,12 @@ impl App {
                 // A file on a network drive has no place in the library, but still plays.
                 let video = store.find_file(&file).ok().flatten();
                 let video = video.map(|id| store.video(id)).transpose()?.flatten();
-                entries.push(video.as_ref().map(entry).unwrap_or_else(|| Entry {
-                    id: 0,
-                    name: name_of(&file),
-                    item: QueueItem::File(file),
-                    length: 0,
-                    available: true,
-                    place: None,
-                    added: false,
-                }));
+                entries.push(
+                    video
+                        .as_ref()
+                        .map(entry)
+                        .unwrap_or_else(|| file_entry(file)),
+                );
             }
             send(move |a| {
                 if entries.is_empty() {
@@ -1073,7 +1070,7 @@ impl App {
         (player.picture, player.media, player.waiting) = (None, None, None);
         player.viewing = None;
         player.stage = Stage::Opening;
-        player.queue.stop();
+        player.queue.stop(player.ended);
         self.sync_queue();
         self.check_like();
         self.close_trim();
@@ -1237,6 +1234,34 @@ impl App {
         self.sync_queue();
     }
 
+    /// Remembers what the owner added. The sidebar offers it while nothing plays.
+    pub fn note_queue(&mut self) {
+        let queue = self.player.queue.added(self.player.ended);
+        let waiting = self.player.media.is_none() && !queue.0.is_empty();
+        if queue != self.settings.queue {
+            self.settings.queue = queue;
+            self.settings_changed = true;
+        }
+        if waiting != self.queue_waiting {
+            self.queue_waiting = waiting;
+            self.update_side();
+        }
+    }
+
+    /// Goes on with the queue after nothing played.
+    pub fn resume_queue(&mut self) {
+        let Some(id) = self.player.queue.resume() else {
+            return self.notice("Nothing in the queue can be played");
+        };
+        self.play_queue_row(id);
+        self.show_player();
+        if !self.queue_open {
+            self.toggle_queue();
+        }
+        self.scroll_queue();
+        self.sync_queue();
+    }
+
     pub fn clear_queue(&mut self) {
         self.player.queue.clear();
         self.scroll_queue();
@@ -1288,6 +1313,19 @@ impl App {
             });
             Ok(())
         });
+    }
+}
+
+/// A file that is not part of the library.
+pub fn file_entry(file: PathBuf) -> Entry {
+    Entry {
+        id: 0,
+        name: name_of(&file),
+        item: QueueItem::File(file),
+        length: 0,
+        available: true,
+        place: None,
+        added: false,
     }
 }
 

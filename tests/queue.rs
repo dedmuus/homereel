@@ -207,7 +207,7 @@ fn what_the_owner_added_stays_when_another_video_is_played() {
     assert_eq!(q.current().unwrap().name, "12");
 
     // The same when nothing plays any more.
-    q.stop();
+    q.stop(false);
     assert_eq!(names(&q), ["70", "71", "72"]);
     assert!(q.current().is_none());
     assert_eq!(name(&q, q.next()).unwrap(), "71");
@@ -255,4 +255,28 @@ fn what_the_owner_added_comes_before_the_random_rest() {
     );
     assert_eq!(names(&q)[1], "80");
     assert_eq!(names(&q).len(), 4);
+}
+
+#[test]
+fn what_the_owner_added_can_be_put_back_later() {
+    let mut q = queue(2, 0);
+    q.add(vec![entry(70), entry(71), entry(72)]);
+    q.go_to(q.entries()[2].id);
+    assert_eq!(names(&q)[2], "71");
+    // 71 was not finished, so it is the next one.
+    let (items, played) = q.added(false);
+    let item = QueueItem::Library;
+    assert_eq!((items, played), (vec![item(70), item(71), item(72)], 1));
+    assert_eq!(q.added(true).1, 2);
+
+    let mut later = Queue::default();
+    later.restore(vec![entry(70), entry(71), entry(72)], 1);
+    assert!(later.current().is_none());
+    assert_eq!(later.added(false).1, 1);
+    assert_eq!(name(&later, later.resume()).unwrap(), "71");
+    q.stop(false);
+    assert_eq!(name(&q, q.resume()).unwrap(), "71");
+    // At its end, it starts again at the top.
+    later.restore(Vec::new(), 3);
+    assert_eq!(name(&later, later.resume()).unwrap(), "70");
 }

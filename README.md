@@ -44,7 +44,7 @@ The videos in these pictures were drawn for this page.
     To keep a folder out of it, right-click the folder and tick "Leave out of random".
 *   **Queue**: Right-click a video to add it, or drag files from Windows onto the open queue. What
     you add plays next, and stays until you press "Clear" at the top, even when you play
-    something else.
+    something else or close Homereel. "Your queue" in the sidebar goes on where you stopped.
 *   **Pop out**: Right-click the video and choose "Pop out" to give it its own window. You can make
     it fullscreen on another screen while you look through the library and add to its queue.
 *   **Play on other monitors**: Right-click the video and choose a monitor, or "All monitors". Each

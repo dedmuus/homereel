@@ -6,6 +6,7 @@ use homereel::library::db::{self, UPGRADES};
 use homereel::library::drives::DriveSource;
 use homereel::library::videos::{Query, Source};
 use homereel::paths::{AppPaths, SMALL};
+use homereel::player::queue::QueueItem;
 use homereel::settings::{Settings, Sort};
 
 #[test]
@@ -113,6 +114,10 @@ fn settings_are_remembered() {
     // On a screen to the left of the main one.
     settings.pill_at = Some((-1500, 40));
     settings.random_left_out = vec![(1, "Videos\\Old".into())];
+    settings.queue = (
+        vec![QueueItem::Library(4), QueueItem::File("D:\\é.mp4".into())],
+        1,
+    );
     settings.save(&mut db).unwrap();
     assert_eq!(Settings::read(&db).unwrap(), settings);
 }

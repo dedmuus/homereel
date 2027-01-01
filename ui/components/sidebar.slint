@@ -80,7 +80,8 @@ export component Sidebar {
                     if item.kind != 9: SideRow {
                         width: 100%;
                         shape: item.kind == 0 ? Icons.home : item.kind == 1 ? Icons.video : item.kind == 2 ? Icons.picture
-                            : item.kind == 3 ? Icons.gif : item.kind == 4 ? Icons.folder : item.kind == 6 ? Icons.wrapped : Icons.playlist;
+                            : item.kind == 3 ? Icons.gif : item.kind == 4 ? Icons.folder : item.kind == 6 ? Icons.wrapped
+                            : item.kind == 7 ? Icons.queue : Icons.playlist;
                         title: item.title;
                         selected: item.selected;
                         dim: item.dim;

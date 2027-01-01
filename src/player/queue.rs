@@ -1,13 +1,15 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use serde::{Deserialize, Serialize};
+
 use crate::library::scanner::holds;
 use crate::settings::Place;
 
 /// Previous restarts the video after this much of it has played.
 const RESTART_AFTER: Duration = Duration::from_secs(3);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum QueueItem {
     Library(i64),
     /// Opened or dropped, and not part of the library.
@@ -89,9 +91,9 @@ impl Queue {
         let shuffled = self.original.take().is_some();
         self.held.clear();
         if start >= entries.len() {
-            return self.clear_keeping(shuffled);
+            return self.clear_keeping(shuffled, true);
         }
-        let (mut done, mut rest) = self.take_added();
+        let (mut done, mut rest) = self.take_added(true);
         // The chosen video may be one of them. Then the queue goes on from there.
         let chosen = entries[start].item.clone();
         let same = |e: &Entry| e.item == chosen;
@@ -154,8 +156,7 @@ impl Queue {
     /// Adds what the owner chose. It plays after the current video and after what they added
     /// before it. Gives the first new entry.
     pub fn add(&mut self, entries: Vec<Entry>) -> Option<u64> {
-        let from = self.position().map_or(self.place, |p| p + 1);
-        let from = from.min(self.entries.len());
+        let from = self.after_current(true);
         let own = self.entries[from..].iter().take_while(|e| e.added).count();
         let first = self.last_id + 1;
         for (at, entry) in (from + own..).zip(entries) {
@@ -174,16 +175,41 @@ impl Queue {
     /// Empties it, also of what the owner added. What plays goes on.
     pub fn clear(&mut self) {
         self.entries.clear();
-        self.clear_keeping(self.is_shuffled());
+        self.clear_keeping(self.is_shuffled(), true);
     }
 
-    /// Nothing plays any more. Only what the owner added stays.
-    pub fn stop(&mut self) {
-        self.clear_keeping(self.is_shuffled());
+    /// Nothing plays any more. Only what the owner added stays. The one that played comes next,
+    /// unless it was finished.
+    pub fn stop(&mut self, finished: bool) {
+        self.clear_keeping(self.is_shuffled(), finished);
     }
 
-    fn clear_keeping(&mut self, shuffled: bool) {
-        let (mut done, mut rest) = self.take_added();
+    /// What the owner added, and how many of those played already, as `stop` would leave it.
+    pub fn added(&self, finished: bool) -> (Vec<QueueItem>, usize) {
+        let next = self.after_current(finished);
+        let added = |entries: &[Entry]| entries.iter().filter(|e| e.added).count();
+        let items = self.entries.iter().filter(|e| e.added);
+        (
+            items.map(|e| e.item.clone()).collect(),
+            added(&self.entries[..next]),
+        )
+    }
+
+    /// Puts back what the owner added the last time the app was open.
+    pub fn restore(&mut self, entries: Vec<Entry>, played: usize) {
+        self.place = 0;
+        self.add(entries);
+        self.place = played.min(self.entries.len());
+    }
+
+    /// What plays when the owner goes on with the queue after nothing played.
+    pub fn resume(&self) -> Option<u64> {
+        let first = || self.entries.iter().find(|e| e.available).map(|e| e.id);
+        self.next().or_else(first)
+    }
+
+    fn clear_keeping(&mut self, shuffled: bool, finished: bool) {
+        let (mut done, mut rest) = self.take_added(finished);
         self.held.clear();
         self.place = done.len();
         self.entries.append(&mut done);
@@ -192,10 +218,17 @@ impl Queue {
         self.original = shuffled.then(|| self.ids());
     }
 
-    /// Empties the list, and gives what the owner added: up to the current video, and after it.
-    fn take_added(&mut self) -> (Vec<Entry>, Vec<Entry>) {
-        let next = self.position().map_or(self.place, |p| p + 1);
-        let next = next.min(self.entries.len());
+    /// Where the videos begin that still have to play.
+    fn after_current(&self, finished: bool) -> usize {
+        let next = self
+            .position()
+            .map_or(self.place, |p| p + finished as usize);
+        next.min(self.entries.len())
+    }
+
+    /// Empties the list, and gives what the owner added: what played already, and the others.
+    fn take_added(&mut self, finished: bool) -> (Vec<Entry>, Vec<Entry>) {
+        let next = self.after_current(finished);
         let mut rest = self.entries.split_off(next);
         let mut done = std::mem::take(&mut self.entries);
         done.retain(|e| e.added);

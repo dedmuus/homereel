@@ -30,6 +30,7 @@ use homereel::library::{Library, LibraryEvent, Overview, home};
 use homereel::media::{MediaJobs, Prepare, Prepared};
 use homereel::paths::{AppPaths, find_ffmpeg};
 use homereel::platform::{self, hotkeys, opening};
+use homereel::player::queue::QueueItem;
 use homereel::settings::Settings;
 use slint::wgpu_30::WGPUConfiguration;
 use slint::winit_030::winit::dpi::PhysicalPosition;
@@ -142,6 +143,8 @@ pub struct App {
     /// The pages left with Back, for going forward again. Opening another page clears them.
     future: Vec<Place>,
     pub queue_open: bool,
+    /// Nothing plays, and the queue still holds what the owner added.
+    queue_waiting: bool,
     pub fullscreen: bool,
     pub animations: bool,
     menu: menus::Actions,
@@ -229,10 +232,25 @@ pub fn run(
     })?;
     let (read, settings) = mpsc::channel();
     library.run(move |store| {
-        let _ = read.send(store.settings());
+        let _ = read.send(store.settings().and_then(|settings| {
+            let (items, played) = &settings.queue;
+            let mut queue = (Vec::new(), 0);
+            for (n, item) in items.iter().enumerate() {
+                let entry = match item {
+                    QueueItem::Library(id) => store.video(*id)?.as_ref().map(playback::entry),
+                    QueueItem::File(file) => Some(playback::file_entry(file.clone())),
+                };
+                // A video may have left the library since.
+                if let Some(entry) = entry {
+                    queue.0.push(entry);
+                    queue.1 += (n < *played) as usize;
+                }
+            }
+            Ok((settings, queue))
+        }));
         Ok(())
     });
-    let settings = settings
+    let (settings, (queue, played)) = settings
         .recv()
         .map_err(|e| AppError::Database(e.to_string()))??;
     let jobs = MediaJobs::start(paths.clone(), find_ffmpeg(&settings.ffmpeg_dir), |done| {
@@ -283,6 +301,7 @@ pub fn run(
         history: Vec::new(),
         future: Vec::new(),
         queue_open: false,
+        queue_waiting: false,
         fullscreen: false,
         animations,
         menu: menus::Actions::default(),
@@ -297,6 +316,7 @@ pub fn run(
         folder_rows: Rc::default(),
         home_rows: Rc::default(),
     };
+    app.player.queue.restore(queue, played);
     app.set_up();
     APP.set(Some(app));
 
@@ -431,6 +451,7 @@ impl App {
         self.sync_volume();
         let left_out = self.settings.random_left_out.clone();
         self.player.queue.set_left_out(left_out);
+        self.sync_queue();
         self.settings_changed = false;
         self.show_ffmpeg();
         self.show_page();
@@ -629,6 +650,9 @@ impl App {
             item(2, 0, "Images", false, all(Kind::Image)),
             item(3, 0, "GIFs", false, all(Kind::Gif)),
         ];
+        if self.queue_waiting {
+            items.push(item(7, 0, "Your queue", false, false));
+        }
         if let Some(year) = self.wrapped.sidebar {
             items.push(item(6, 0, &format!("{year} Wrapped"), false, false));
         }
@@ -674,6 +698,7 @@ impl App {
             },
             5 => Page::Library(Source::Playlist(id), None),
             6 => return self.open_wrapped(),
+            7 => return self.resume_queue(),
             _ => return,
         };
         self.go(page);
@@ -1229,6 +1254,7 @@ impl App {
             }
             None => SharedString::new(),
         });
+        self.note_queue();
         if self.settings_changed {
             self.save_settings();
         }
@@ -1248,6 +1274,7 @@ impl App {
     pub fn exit(&mut self) {
         self.save_position();
         self.end_save();
+        self.note_queue();
         self.save_settings();
         self.jobs.close();
         self.library.finish();
