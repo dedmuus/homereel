@@ -98,6 +98,9 @@ fn wire_browsing(hub: &Hub<'_>) {
     hub.on_card_drag(|index, x, y| with(move |a| a.drag_card(index as usize, x, y)));
     hub.on_card_drop(|index| with(move |a| a.drop_card(index as usize)));
     hub.on_card_remove(|index| with(move |a| a.remove_card(index as usize)));
+    hub.on_folder_open(|index| with(move |a| a.open_found(index as usize)));
+    hub.on_folder_menu(|index, x, y| with(move |a| a.found_menu(index as usize, x, y)));
+    hub.on_jump_to(|index| with(move |a| a.jump_to(index as usize)));
     hub.on_header_menu(|index, x, y| with(move |a| a.header_menu(index as usize, x, y)));
     hub.on_header_open(|index| with(move |a| a.open_section(index as usize)));
     hub.on_set_kind(|kind| with(move |a| a.set_kind(kind)));

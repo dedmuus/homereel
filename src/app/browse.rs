@@ -4,12 +4,13 @@ use std::rc::Rc;
 
 use homereel::library::home::{self, RowKind};
 use homereel::library::scanner::Kind;
-use homereel::library::videos::{Page as Listing, Query, Source, State, Video};
+use homereel::library::videos::{FoundFolder, Page as Listing, Query, Source, State, Video};
 use homereel::library::watch_state;
+use homereel::settings::Sort;
 use slint::{ComponentHandle, Model, VecModel};
 
 use super::{App, Page, clock, send};
-use crate::ui::{Card, Header, HomeRow, Hub};
+use crate::ui::{Card, FolderTile, Header, HomeRow, Hub, Jump, JumpLetter};
 
 const SIDE: f32 = 20.0;
 const GAP: f32 = 18.0;
@@ -19,6 +20,8 @@ const CARD: f32 = 236.0;
 const NAME: f32 = 32.0;
 /// A section's title.
 const HEADER: f32 = 44.0;
+/// A folder that a search found, with the space below it.
+const TILE: f32 = 62.0;
 
 const SHELF_CARD: f32 = 240.0;
 const SHELF_TITLE: f32 = 34.0;
@@ -80,6 +83,14 @@ pub struct Grid {
     /// What the list on screen came from.
     shown: Option<Query>,
     loading: Loading,
+    /// The folders the search found, above the sections.
+    pub folders: Vec<FoundFolder>,
+    tiles: Rc<VecModel<FolderTile>>,
+    /// How far down the page each place at its side is.
+    jumps: Vec<f32>,
+    /// The place the owner chose, and how far that scrolled the page. The end of a page can be
+    /// too short to bring the place to the top.
+    jumped: Option<(usize, f32)>,
     cards: Rc<VecModel<Card>>,
     headers: Rc<VecModel<Header>>,
     /// Where a dragged card would go.
@@ -156,6 +167,7 @@ impl App {
         let hub = self.main.global::<Hub>();
         hub.set_cards(self.grid.cards.clone().into());
         hub.set_headers(self.grid.headers.clone().into());
+        hub.set_found_folders(self.grid.tiles.clone().into());
         hub.set_rows(self.home.rows.clone().into());
     }
 
@@ -224,6 +236,7 @@ impl App {
             });
             grid.videos.extend(section.videos);
         }
+        grid.folders = listing.folders;
         (grid.kind, grid.counts) = (listing.kind, listing.counts);
         let after = ids(&grid.videos);
         grid.selected = chosen
@@ -249,7 +262,7 @@ impl App {
         } else {
             Default::default()
         });
-        hub.set_page_empty(if count > 0 {
+        hub.set_page_empty(if count > 0 || !grid.folders.is_empty() {
             Default::default()
         } else if !query.search.trim().is_empty() {
             format!("Nothing here matches \"{}\"", query.search.trim()).into()
@@ -264,6 +277,12 @@ impl App {
                 _ => "Nothing here yet".into(),
             }
         });
+        if count == 0 {
+            // Found folders can be shown without any covers below them.
+            hub.set_covers(Default::default());
+            hub.set_cover_name(Default::default());
+            hub.set_cover_detail(Default::default());
+        }
         self.lay_out_grid();
         if !same {
             let top = std::mem::take(&mut self.place.scroll);
@@ -283,6 +302,8 @@ impl App {
         }
         if resized {
             self.lay_out_grid();
+        } else {
+            self.show_jump();
         }
         self.show_cards();
     }
@@ -297,6 +318,10 @@ impl App {
         grid.lines.clear();
         let mut headers = Vec::new();
         let mut y = 10.0;
+        if !grid.folders.is_empty() {
+            y += grid.folders.len().div_ceil(grid.columns) as f32 * TILE + 8.0;
+        }
+        let sections_at = y;
         for (n, section) in grid.sections.iter().enumerate() {
             if !section.title.is_empty() {
                 headers.push(Header {
@@ -319,11 +344,154 @@ impl App {
         grid.content = y;
         grid.headers.set_vec(headers);
         self.main.global::<Hub>().set_grid_content(y);
+        self.list_jumps(sections_at);
+    }
+
+    /// The places for the A to Z bar or the wheel: the folders, or the letters of one long list.
+    fn list_jumps(&mut self, sections_at: f32) {
+        let grid = &mut self.grid;
+        grid.jumps.clear();
+        grid.jumped = None;
+        let mut jumps = Vec::new();
+        let playlist = matches!(
+            self.place.page,
+            Page::Library(Source::Playlist(_), _) | Page::Home
+        );
+        if grid.sections.len() > 1 {
+            let mut heads = grid.headers.iter();
+            for section in &grid.sections {
+                let loose = section.title.is_empty();
+                let title = if loose {
+                    "Not in a folder"
+                } else {
+                    &section.title
+                };
+                let at = if loose {
+                    None
+                } else {
+                    heads.next().map(|h| h.y)
+                };
+                grid.jumps.push(at.unwrap_or(sections_at) - 10.0);
+                jumps.push(Jump {
+                    title: title.into(),
+                    detail: section.count.to_string().into(),
+                    letter: if loose {
+                        "•".into()
+                    } else {
+                        letter(title).to_string().as_str().into()
+                    },
+                });
+            }
+        } else if self.settings.sort == Sort::Name && !playlist {
+            for (letter, first, count) in initials(grid.videos.iter().map(|v| v.name.as_str())) {
+                let line = grid.lines.partition_point(|l| l.first <= first) - 1;
+                grid.jumps.push(grid.lines[line].y - 10.0);
+                let letter = letter.to_string();
+                jumps.push(Jump {
+                    title: letter.as_str().into(),
+                    detail: count.to_string().into(),
+                    letter: letter.as_str().into(),
+                });
+            }
+        }
+        // One place is no choice.
+        if jumps.len() < 2 {
+            grid.jumps.clear();
+            jumps.clear();
+        }
+        let mut letters: Vec<JumpLetter> = Vec::new();
+        for (n, jump) in jumps.iter().enumerate() {
+            match letters.last_mut() {
+                Some(last) if last.letter == jump.letter => last.count += 1,
+                _ => letters.push(JumpLetter {
+                    letter: jump.letter.clone(),
+                    first: n as i32,
+                    count: 1,
+                }),
+            }
+        }
+        let hub = self.main.global::<Hub>();
+        hub.set_jumps(Rc::new(VecModel::from(jumps)).into());
+        hub.set_jump_letters(Rc::new(VecModel::from(letters)).into());
+        self.show_jump();
+    }
+
+    /// Marks the place that is at the top of the page.
+    fn show_jump(&self) {
+        let grid = &self.grid;
+        let now = match grid.jumped {
+            Some((index, top)) if (top - grid.view.top).abs() < 1.0 => index,
+            _ => grid
+                .jumps
+                .partition_point(|at| *at <= grid.view.top + 1.0)
+                .saturating_sub(1),
+        };
+        self.main.global::<Hub>().set_jump_now(now as i32);
+    }
+
+    /// Scrolls to a place from the A to Z bar or the wheel.
+    pub fn jump_to(&mut self, index: usize) {
+        let grid = &mut self.grid;
+        let Some(at) = grid.jumps.get(index) else {
+            return;
+        };
+        let top = at.min(grid.content - grid.view.height).max(0.0);
+        grid.view.top = top;
+        grid.jumped = Some((index, top));
+        self.main.global::<Hub>().set_grid_scroll(-top);
+        self.show_jump();
+        self.show_cards();
+    }
+
+    /// Puts the found folders that are on screen into the model.
+    fn show_tiles(&mut self) {
+        let grid = &self.grid;
+        let View { height, top, .. } = grid.view;
+        let (from, to) = if self.settings.cover_flow {
+            // Above the covers there is room for one line.
+            (0, 1)
+        } else {
+            let line = |y: f32| (y / TILE).floor().max(0.0) as usize;
+            (line(top - TILE), line(top + height) + 1)
+        };
+        let count = grid.folders.len();
+        let (from, to) = (
+            (from * grid.columns).min(count),
+            (to * grid.columns).min(count),
+        );
+        let tiles = (from..to).map(|n| {
+            let found = &grid.folders[n];
+            FolderTile {
+                title: found.name.as_str().into(),
+                detail: if found.inside.is_empty() {
+                    found.count.to_string().into()
+                } else {
+                    format!("{} in {}", found.count, found.inside).into()
+                },
+                index: n as i32,
+                x: SIDE + (n % grid.columns) as f32 * (grid.card.0 + GAP),
+                y: 10.0 + (n / grid.columns) as f32 * TILE,
+                w: grid.card.0,
+            }
+        });
+        place(&grid.tiles, from, tiles.collect());
+    }
+
+    /// Opens a folder that the search found.
+    pub fn open_found(&mut self, index: usize) {
+        if let Some(found) = self.grid.folders.get(index) {
+            let source = Source::Folder(found.drive, found.path.clone());
+            self.go(Page::Library(source, self.grid.kind));
+        }
     }
 
     /// Puts the cards that are on screen, and a line more on each side, into the model.
     pub fn show_cards(&mut self) {
-        if self.settings.cover_flow || !matches!(self.place.page, Page::Library(..)) {
+        if !matches!(self.place.page, Page::Library(..)) {
+            return;
+        }
+        self.show_tiles();
+        if self.settings.cover_flow {
             return;
         }
         let grid = &mut self.grid;
@@ -735,6 +903,58 @@ impl App {
     }
 }
 
+/// The letter a name is listed under. `#` is for digits and signs. Windows sorts É with E.
+fn letter(name: &str) -> char {
+    let first = name.chars().next().unwrap_or('#');
+    match first.to_uppercase().next().unwrap_or(first) {
+        'À'..='Å' => 'A',
+        'Ç' => 'C',
+        'È'..='Ë' => 'E',
+        'Ì'..='Ï' => 'I',
+        'Ñ' => 'N',
+        'Ò'..='Ö' | 'Ø' => 'O',
+        'Ù'..='Ü' => 'U',
+        'Ý' => 'Y',
+        c if c.is_alphabetic() => c,
+        _ => '#',
+    }
+}
+
+/// Each first letter in a sorted list, where it starts, and how many names it has.
+fn initials<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(char, usize, usize)> {
+    let mut found: Vec<(char, usize, usize)> = Vec::new();
+    for (n, name) in names.enumerate() {
+        let letter = letter(name);
+        match found.last_mut() {
+            Some((last, _, count)) if letter == *last => *count += 1,
+            _ => found.push((letter, n, 1)),
+        }
+    }
+    found
+}
+
 fn shelf_width(count: usize) -> f32 {
     SIDE * 2.0 + count as f32 * (SHELF_CARD + GAP) - GAP
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initials;
+
+    #[test]
+    fn a_sorted_list_has_one_place_per_letter() {
+        let names = [
+            "(1)", "2", "apple", "Árbol", "Axe", "boat", "Éclair", "edit", "я",
+        ];
+        assert_eq!(
+            initials(names.into_iter()),
+            [
+                ('#', 0, 2),
+                ('A', 2, 3),
+                ('B', 5, 1),
+                ('E', 6, 2),
+                ('Я', 8, 1)
+            ]
+        );
+    }
 }

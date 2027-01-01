@@ -417,6 +417,11 @@ impl App {
             })
             .checked = self.settings.sort == sort;
         }
+        menu.divider();
+        menu.heading("Scroll bar");
+        for (name, wheel) in [("A to Z bar", false), ("Wheel", true)] {
+            menu.choice(name, move |a| a.set_wheel(wheel)).checked = self.settings.wheel == wheel;
+        }
         menu
     }
 
@@ -485,6 +490,13 @@ impl App {
     pub fn header_menu(&mut self, index: usize, x: f32, y: f32) {
         if let Some((drive, path)) = self.section_folder(index) {
             let menu = self.folder_menu(drive, path);
+            self.show_menu(Popup::Playlist, x, y, menu);
+        }
+    }
+
+    pub fn found_menu(&mut self, index: usize, x: f32, y: f32) {
+        if let Some(found) = self.grid.folders.get(index) {
+            let menu = self.folder_menu(found.drive, found.path.clone());
             self.show_menu(Popup::Playlist, x, y, menu);
         }
     }

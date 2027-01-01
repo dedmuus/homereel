@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use rusqlite::Row;
@@ -51,6 +51,20 @@ pub struct Page {
     /// Files of each kind before the search, in the order of `Kind::ALL`.
     pub counts: [usize; 3],
     pub sections: Vec<Section>,
+    /// Folders whose name matches the search.
+    pub folders: Vec<FoundFolder>,
+}
+
+/// A folder that a search found.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundFolder {
+    pub drive: i64,
+    pub path: String,
+    pub name: String,
+    /// The name of the folder it is in. Empty at the top of a drive.
+    pub inside: String,
+    /// Files of the kind shown, in it and below it.
+    pub count: usize,
 }
 
 /// One file in the library: a video, an image, or a GIF.
@@ -193,6 +207,7 @@ impl Store {
             videos.retain(|v| v.drive == *drive && holds(folder, &v.path));
         }
         let (kind, counts) = keep_kind(&mut videos, query.kind);
+        let folders = self.find_folders(&videos, query);
         keep_matches(&mut videos, &query.search);
         if !matches!(query.source, Source::Playlist(_)) {
             sort_videos(&mut videos, query.sort);
@@ -209,7 +224,46 @@ impl Store {
             kind,
             counts,
             sections,
+            folders,
         })
+    }
+
+    /// The folders of these videos that match the search, A to Z.
+    fn find_folders(&self, videos: &[Video], query: &Query) -> Vec<FoundFolder> {
+        let words = words(&query.search);
+        if words.is_empty() || matches!(query.source, Source::Playlist(_)) {
+            return Vec::new();
+        }
+        let shown = |drive, path: &str| match &query.source {
+            Source::Folder(_, folder) => holds(folder, path),
+            _ => self.is_selected(drive, path),
+        };
+        // `None` is a folder that does not match.
+        let mut seen: HashMap<(i64, String), Option<FoundFolder>> = HashMap::new();
+        for video in videos {
+            for (end, _) in video.path.match_indices('\\') {
+                let path = &video.path[..end];
+                let found = seen
+                    .entry((video.drive, path.to_ascii_lowercase()))
+                    .or_insert_with(|| {
+                        let (above, name) = path.rsplit_once('\\').unwrap_or(("", path));
+                        let matches = has_words(name, &words) && shown(video.drive, path);
+                        matches.then(|| FoundFolder {
+                            drive: video.drive,
+                            path: path.into(),
+                            name: name.into(),
+                            inside: above.rsplit('\\').next().unwrap_or_default().into(),
+                            count: 0,
+                        })
+                    });
+                if let Some(found) = found {
+                    found.count += 1;
+                }
+            }
+        }
+        let mut found: Vec<FoundFolder> = seen.into_values().flatten().collect();
+        found.sort_by(|a, b| compare_names(&a.name, &b.name).then_with(|| a.path.cmp(&b.path)));
+        found
     }
 
     fn playlist_videos(&self, id: i64) -> Result<Vec<Video>> {
@@ -286,16 +340,22 @@ fn split(folder: &str, videos: Vec<Video>) -> Vec<Section> {
     sections
 }
 
-fn keep_matches(videos: &mut Vec<Video>, search: &str) {
-    let words: Vec<String> = search
+fn words(search: &str) -> Vec<String> {
+    search
         .split_whitespace()
         .map(|w| w.to_lowercase())
-        .collect();
+        .collect()
+}
+
+fn has_words(name: &str, words: &[String]) -> bool {
+    let name = name.to_lowercase();
+    words.iter().all(|w| name.contains(w))
+}
+
+fn keep_matches(videos: &mut Vec<Video>, search: &str) {
+    let words = words(search);
     if !words.is_empty() {
-        videos.retain(|v| {
-            let name = v.name.to_lowercase();
-            words.iter().all(|w| name.contains(w))
-        });
+        videos.retain(|v| has_words(&v.name, &words));
     }
 }
 

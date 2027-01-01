@@ -200,6 +200,7 @@ export component TextBox {
 export component Scroller {
     in-out property <length> scroll;
     in property <length> content;
+    in property <bool> bar: true;
     out property <length> limit: max(0px, root.content - root.height);
     callback scrolled();
     changed scroll => { root.scrolled(); }
@@ -209,7 +210,7 @@ export component Scroller {
         content-y <=> root.scroll;
         @children
     }
-    if root.limit > 0px: Rectangle {
+    if root.bar && root.limit > 0px: Rectangle {
         x: parent.width - 8px;
         width: 6px;
         bar := Rectangle {

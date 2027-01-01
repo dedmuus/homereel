@@ -16,6 +16,8 @@ pub struct Settings {
     /// Folder pages have one section per subfolder.
     pub grouped: bool,
     pub sidebar_visible: bool,
+    /// Long pages have a wheel of folders at the side, not the A to Z bar.
+    pub wheel: bool,
     /// Show a blurred copy beside vertical videos, not black.
     pub blur_sides: bool,
     /// Show vertical videos as many times as fit beside each other.
@@ -88,6 +90,7 @@ impl Settings {
                 .unwrap_or_default(),
             grouped: get("grouped")?.as_deref() != Some("false"),
             sidebar_visible: get("sidebar_visible")?.as_deref() != Some("false"),
+            wheel: get("wheel")?.as_deref() == Some("true"),
             blur_sides: get("side_blur")?.as_deref() != Some("false"),
             side_by_side: get("side_by_side")?.as_deref() == Some("true"),
             pill_at: get("pill_at")?.and_then(|v| {
@@ -122,6 +125,7 @@ impl Settings {
             ("sort", self.sort.key().into()),
             ("grouped", self.grouped.to_string()),
             ("sidebar_visible", self.sidebar_visible.to_string()),
+            ("wheel", self.wheel.to_string()),
             ("side_blur", self.blur_sides.to_string()),
             ("side_by_side", self.side_by_side.to_string()),
             (

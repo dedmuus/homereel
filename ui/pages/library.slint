@@ -3,6 +3,8 @@ import { Icons } from "../icons.slint";
 import { Hub, Popup } from "../hub.slint";
 import { Icon, IconButton, Scroller, TextBox, TextButton } from "../components/icon_button.slint";
 import { VideoCard } from "../components/video_card.slint";
+import { JumpBar, JumpWheel } from "../components/jumps.slint";
+import { FolderTile } from "../models.slint";
 
 component Tab {
     in property <string> text;
@@ -26,6 +28,40 @@ component Tab {
     touch := TouchArea { enabled: root.count > 0; clicked => { root.clicked(); } }
 }
 
+/// A folder that the search found.
+component FoundFolder {
+    in property <FolderTile> tile;
+    x: root.tile.x;
+    y: root.tile.y;
+    width: root.tile.w;
+    height: 50px;
+    accessible-role: button;
+    accessible-label: root.tile.title;
+    accessible-action-default => { Hub.folder-open(root.tile.index); }
+    Rectangle { border-radius: 6px; background: over.pressed ? Theme.down : over.has-hover ? Theme.panel-hover : Theme.window; }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; Icon { shape: Icons.folder; color: Theme.accent; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.tile.title; color: Theme.text-bright; font-size: 14px; overflow: elide; }
+            Text { text: root.tile.detail; color: Theme.text-idle; font-size: 12px; overflow: elide; }
+        }
+    }
+    over := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Hub.folder-open(root.tile.index); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.down {
+                Hub.folder-menu(root.tile.index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
 component Grid {
     function report() { Hub.grid-view(page.width, page.height, -page.scroll); }
     changed width => { root.report(); }
@@ -36,6 +72,8 @@ component Grid {
         height: 100%;
         scroll <=> Hub.grid-scroll;
         content: Hub.grid-content;
+        bar: Hub.jumps.length == 0;
+        for tile in Hub.found-folders: FoundFolder { tile: tile; }
         scrolled => { root.report(); }
         for header in Hub.headers: Rectangle {
             x: 20px;
@@ -80,6 +118,8 @@ component Grid {
             background: Theme.accent;
         }
     }
+    if Hub.jumps.length > 0 && page.limit > 0px && !Hub.wheel: JumpBar { width: 100%; height: 100%; scroll <=> page.scroll; limit: page.limit; }
+    if Hub.jumps.length > 0 && page.limit > 0px && Hub.wheel: JumpWheel { width: 100%; height: 100%; }
 }
 
 component Flow {
@@ -117,6 +157,7 @@ component Flow {
         }
         scroll-event(e) => { Hub.flow-scroll(e.delta-y + e.delta-x); accept }
     }
+    for tile in Hub.found-folders: FoundFolder { tile: tile; }
 }
 
 /// Search, order, and view.

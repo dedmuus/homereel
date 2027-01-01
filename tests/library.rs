@@ -141,3 +141,39 @@ fn rows_can_be_moved_and_hidden() {
     s.store.remove_folder_row(id).unwrap();
     assert_eq!(s.store.row_settings().unwrap().len(), 2);
 }
+
+#[test]
+fn search_finds_folders_too() {
+    let mut s = Setup::new();
+    for path in [
+        "one/main/Cars/a",
+        "one/main/Cars/Old cars/b",
+        "one/main/pets/cars",
+        "one/other/cars/c",
+    ] {
+        s.file(&format!("{path}.mp4"), path);
+    }
+    let (drive, path) = s.select("one/main");
+    s.scan();
+    let search = |source, words: &str| {
+        let page = s.store.page(&Query {
+            search: words.into(),
+            ..Query::new(source)
+        });
+        let page = page.unwrap();
+        let folders = page.folders.into_iter();
+        let folders: Vec<_> = folders.map(|f| (f.name, f.inside, f.count)).collect();
+        let videos: usize = page.sections.iter().map(|s| s.videos.len()).sum();
+        (folders, videos)
+    };
+    let cars = || ("Cars".to_string(), "main".to_string(), 2);
+    let old = || ("Old cars".to_string(), "Cars".to_string(), 1);
+    assert_eq!(search(Source::All, "CAR"), (vec![cars(), old()], 1));
+    assert_eq!(search(Source::All, "car old"), (vec![old()], 0));
+    assert_eq!(search(Source::All, ""), (vec![], 3));
+    // The selected folder itself is found from All Videos, but not from its own page.
+    assert_eq!(search(Source::All, "main").0.len(), 1);
+    let main = Source::Folder(drive, path);
+    assert_eq!(search(main.clone(), "main").0.len(), 0);
+    assert_eq!(search(main, "old").0, [old()]);
+}

@@ -551,6 +551,7 @@ impl App {
         hub.set_is_playlist(matches!(source, Some(Source::Playlist(_))));
         hub.set_search(self.place.search.as_str().into());
         hub.set_grouped(self.settings.grouped);
+        hub.set_wheel(self.settings.wheel);
         hub.set_cover_flow(self.settings.cover_flow);
         hub.set_sort_name(menus::sort_name(self.settings.sort).into());
         if source.is_some() {
@@ -748,6 +749,13 @@ impl App {
         let hub = self.main.global::<Hub>();
         hub.set_grouped(self.settings.grouped);
         self.show_from_top();
+    }
+
+    /// A wheel at the side of long pages, or the A to Z bar.
+    pub fn set_wheel(&mut self, on: bool) {
+        self.settings.wheel = on;
+        self.settings_changed = true;
+        self.main.global::<Hub>().set_wheel(on);
     }
 
     pub fn set_cover_flow(&mut self, on: bool) {

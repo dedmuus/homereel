@@ -27,6 +27,30 @@ export struct Header {
     y: length,
 }
 
+/// A folder that the search found.
+export struct FolderTile {
+    title: string,
+    detail: string,
+    index: int,
+    x: length,
+    y: length,
+    w: length,
+}
+
+/// A place on a long page to go to: a folder, or the first name with a letter.
+export struct Jump {
+    title: string,
+    detail: string,
+    letter: string,
+}
+
+/// A letter on the A to Z bar, and the places under it.
+export struct JumpLetter {
+    letter: string,
+    first: int,
+    count: int,
+}
+
 export struct HomeRow {
     title: string,
     detail: string,

@@ -1,0 +1,269 @@
+import { Theme } from "../theme.slint";
+import { Hub } from "../hub.slint";
+
+/// Letters down the side of a long page. Pointing at them lists the folders to go to.
+export component JumpBar {
+    in-out property <length> scroll;
+    in property <length> limit;
+    property <length> line: 34px;
+    property <length> edge: 6px;
+    property <length> content: Hub.jumps.length * root.line + root.edge * 2;
+    property <length> pitch: min(24px, (root.height - 16px) / max(1, Hub.jump-letters.length));
+    property <length> start: (root.height - root.pitch * Hub.jump-letters.length) / 2;
+    /// With too many letters for the height, only some are written.
+    property <int> every: max(1, ceil(14px / root.pitch));
+    property <bool> open;
+    /// The place the mouse points at.
+    property <int> aim;
+    property <length> offset;
+    property <length> panel-y;
+    property <bool> near: strip.has-hover || strip.pressed || over.has-hover;
+
+    /// Finds the place at the mouse, and brings its name beside it.
+    function point() {
+        root.aim = root.place-at(clamp((strip.mouse-y - root.start) / root.pitch, 0, Hub.jump-letters.length - 0.001));
+        root.panel-y = clamp(strip.mouse-y - root.edge - (root.aim + 0.5) * root.line, 8px, max(8px, root.height - panel.height - 8px));
+        root.offset = clamp(root.edge + (root.aim + 0.5) * root.line - (strip.mouse-y - root.panel-y), 0px, max(0px, root.content - panel.height));
+    }
+    pure function place-at(at: float) -> int {
+        Hub.jump-letters[floor(at)].first + floor((at - floor(at)) * Hub.jump-letters[floor(at)].count)
+    }
+
+    Timer { interval: 60ms; running: strip.has-hover && !root.open; triggered => { root.point(); root.open = true; } }
+    Timer { interval: 250ms; running: root.open && !root.near; triggered => { root.open = false; } }
+
+    for letter[i] in Hub.jump-letters: Text {
+        property <bool> now: Hub.jump-now >= letter.first && Hub.jump-now < letter.first + letter.count;
+        property <bool> aimed: root.open && root.aim >= letter.first && root.aim < letter.first + letter.count;
+        x: parent.width - 26px;
+        y: root.start + i * root.pitch;
+        width: 26px;
+        height: root.pitch;
+        text: letter.letter;
+        visible: mod(i, root.every) == 0 || self.now;
+        color: self.now ? Theme.accent : self.aimed ? Theme.text-bright : Theme.text-idle;
+        font-size: 11px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    strip := TouchArea {
+        x: parent.width - 26px;
+        width: 26px;
+        pointer-event(e) => {
+            root.point();
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) || (e.kind == PointerEventKind.move && self.pressed) {
+                root.open = true;
+                Hub.jump-to(root.aim);
+            }
+        }
+        scroll-event(e) => {
+            root.scroll = clamp(root.scroll + e.delta-y, -root.limit, 0px);
+            accept
+        }
+    }
+    panel := Rectangle {
+        x: parent.width - 26px - self.width;
+        y: root.panel-y;
+        width: min(320px, parent.width - 60px);
+        height: min(root.content, root.height - 16px);
+        visible: root.open;
+        opacity: root.open ? 1 : 0;
+        animate opacity { duration: Theme.quick; easing: ease-out; }
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.divider;
+        background: #1c1c1cf8;
+        clip: true;
+        property <int> first: floor(root.offset / root.line);
+        for slot in ceil(self.height / root.line) + 1: entry := Rectangle {
+            property <int> index: panel.first + slot;
+            visible: self.index < Hub.jumps.length;
+            x: root.edge;
+            y: root.edge + self.index * root.line - root.offset;
+            width: parent.width - root.edge * 2;
+            height: root.line;
+            border-radius: 5px;
+            background: self.index == root.aim ? Theme.down : transparent;
+            accessible-role: button;
+            accessible-label: Hub.jumps[self.index].title;
+            accessible-action-default => { Hub.jump-to(self.index); }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 10px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: Hub.jumps[entry.index].title;
+                    color: entry.index == Hub.jump-now ? Theme.accent : entry.index == root.aim ? Theme.text-bright : Theme.text-item;
+                    font-size: 14px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text { text: Hub.jumps[entry.index].detail; color: Theme.text-idle; font-size: 12px; vertical-alignment: center; }
+            }
+        }
+        over := TouchArea {
+            enabled: root.open;
+            mouse-cursor: pointer;
+            function point() {
+                root.aim = clamp(floor((self.mouse-y - root.edge + root.offset) / root.line), 0, Hub.jumps.length - 1);
+            }
+            pointer-event(e) => { if e.kind == PointerEventKind.move { self.point(); } }
+            clicked => { self.point(); Hub.jump-to(root.aim); }
+            scroll-event(e) => {
+                root.offset = clamp(root.offset - e.delta-y, 0px, max(0px, root.content - panel.height));
+                self.point();
+                accept
+            }
+        }
+    }
+}
+
+/// Half a wheel at the side of a long page, with a folder on each spoke. Only its rim shows
+/// until the mouse is there.
+export component JumpWheel {
+    property <length> radius: clamp(root.height * 0.47, 130px, 300px);
+    /// A small wheel needs wider gaps, or the names would touch.
+    property <angle> step: 10deg * (300px / root.radius);
+    property <bool> open;
+    property <length> middle-x: root.open ? root.width : root.width + root.radius - 16px;
+    animate middle-x { duration: Theme.quick * 1.5; easing: ease-out; }
+    property <length> middle-y: root.height / 2;
+    /// The place at the pointer. In between two places while the wheel turns.
+    property <float> turn: root.dragging ? root.held : Hub.jump-now;
+    animate turn { duration: root.dragging ? 0ms : Theme.quick * 1.5; easing: ease-out; }
+    property <int> nearest: round(root.turn);
+    property <bool> dragging;
+    property <float> held;
+    property <length> out-x: root.middle-x - touch.x - touch.mouse-x;
+    property <length> out-y: touch.y + touch.mouse-y - root.middle-y;
+    property <length> distance: sqrt((root.out-x / 1px) * (root.out-x / 1px) + (root.out-y / 1px) * (root.out-y / 1px)) * 1px;
+    property <angle> direction: atan2(root.out-y / 1px, root.out-x / 1px);
+    property <bool> on-wheel: touch.has-hover && root.distance <= root.radius;
+    /// The place the mouse points at, or -1.
+    property <int> aim: !root.open || !root.on-wheel || root.dragging || root.distance < root.radius * 0.2 ? -1
+        : root.valid(round(root.turn + root.direction / root.step));
+    property <int> named: root.aim >= 0 ? root.aim : root.nearest;
+    pure function valid(index: int) -> int { index >= 0 && index < Hub.jumps.length ? index : -1 }
+
+    Timer { interval: 60ms; running: touch.has-hover && !root.open; triggered => { root.open = true; } }
+    Timer { interval: 300ms; running: root.open && !root.on-wheel && !touch.pressed; triggered => { root.open = false; } }
+
+    Rectangle {
+        x: root.middle-x - root.radius;
+        y: root.middle-y - root.radius;
+        width: root.radius * 2;
+        height: root.radius * 2;
+        border-radius: root.radius;
+        border-width: 1px;
+        border-color: Theme.divider;
+        background: root.open ? #1c1c1cf8 : Theme.window;
+    }
+    for slot in 19: Rectangle {
+        property <int> index: root.nearest + slot - 9;
+        property <float> away: abs(self.index - root.turn);
+        property <bool> now: self.index == root.nearest;
+        visible: self.index >= 0 && self.index < Hub.jumps.length;
+        opacity: clamp(1.1 - self.away * (root.step / 90deg), 0, 1);
+        x: root.middle-x - root.radius;
+        y: root.middle-y - self.height / 2;
+        width: root.radius;
+        height: 26px;
+        transform-origin: { x: self.width, y: self.height / 2 };
+        transform-rotation: (root.turn - self.index) * root.step;
+        accessible-role: button;
+        accessible-label: Hub.jumps[self.index].title;
+        accessible-action-default => { Hub.jump-to(self.index); }
+        Rectangle {
+            x: 4px;
+            width: parent.now ? 10px : 6px;
+            height: parent.now ? 3px : 2px;
+            border-radius: 1px;
+            background: parent.now ? Theme.accent : Theme.text-idle;
+        }
+        if root.middle-x < root.width + root.radius - 20px: Text {
+            x: 22px;
+            width: root.radius * 0.56;
+            height: 100%;
+            text: Hub.jumps[parent.index].title;
+            color: parent.now ? Theme.accent : parent.index == root.aim ? Theme.text-bright : Theme.text-item;
+            font-size: parent.now ? 16px : 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    // The middle of the wheel, with the letter.
+    Rectangle {
+        x: root.middle-x - self.width / 2;
+        y: root.middle-y - self.height / 2;
+        width: root.radius * 0.4;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.down;
+        Text {
+            x: 0px;
+            width: parent.width / 2;
+            text: Hub.jumps[root.named].letter;
+            color: Theme.text-bright;
+            font-size: 24px;
+            horizontal-alignment: center;
+        }
+    }
+    // The whole name, which may be too long for its spoke.
+    if root.open && Hub.jumps.length > 0: Rectangle {
+        x: max(8px, root.middle-x - root.radius - self.width - 12px);
+        y: root.middle-y - self.height / 2;
+        width: min(label.preferred-width, max(80px, root.width - root.radius - 28px));
+        height: 34px;
+        border-radius: 6px;
+        background: #0c0c0cf2;
+        label := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 10px;
+            Text { text: Hub.jumps[root.named].title; color: Theme.text-bright; font-size: 15px; vertical-alignment: center; overflow: elide; }
+            Text { text: Hub.jumps[root.named].detail; color: Theme.text-idle; font-size: 13px; vertical-alignment: center; }
+        }
+    }
+    touch := TouchArea {
+        property <angle> from;
+        property <float> from-turn;
+        property <length> rolled;
+        x: root.open ? parent.width - root.radius : parent.width - 26px;
+        y: root.middle-y - self.height / 2;
+        width: parent.width - self.x;
+        height: root.open ? root.radius * 2 : root.radius * 0.72;
+        mouse-cursor: root.aim >= 0 ? pointer : default;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.open = true;
+                self.from = root.direction;
+                self.from-turn = root.turn;
+            }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                if root.dragging {
+                    root.dragging = false;
+                } else if root.aim >= 0 {
+                    Hub.jump-to(root.aim);
+                }
+            }
+            if e.kind == PointerEventKind.cancel { root.dragging = false; }
+        }
+        moved => {
+            if !root.dragging && abs((root.direction - self.from) / 1deg) > 3 { root.dragging = true; }
+            if root.dragging {
+                root.held = clamp(self.from-turn + (self.from - root.direction) / root.step, 0, Hub.jumps.length - 1);
+                if round(root.held) != Hub.jump-now { Hub.jump-to(round(root.held)); }
+            }
+        }
+        scroll-event(e) => {
+            // One notch of a mouse wheel is one folder. A touchpad sends many small steps.
+            self.rolled += e.delta-y;
+            if abs(self.rolled) >= 30px {
+                Hub.jump-to(clamp(Hub.jump-now + (self.rolled < 0px ? 1 : -1), 0, Hub.jumps.length - 1));
+                self.rolled = 0px;
+            }
+            accept
+        }
+    }
+}

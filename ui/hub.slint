@@ -1,4 +1,4 @@
-import { Card, FolderSetting, Header, HomeRow, InfoLine, KeyCap, MenuItem, PatchNotes, QueueRow, RowSetting, SideItem,
+import { Card, FolderSetting, FolderTile, Header, HomeRow, InfoLine, Jump, JumpLetter, KeyCap, MenuItem, PatchNotes, QueueRow, RowSetting, SideItem,
     WrappedBar, WrappedDay, WrappedSlide, WrappedVideo } from "models.slint";
 
 export enum View { home, library, player, settings }
@@ -72,6 +72,17 @@ export global Hub {
     in property <[Card]> cards;
     /// The subfolders of a folder page, one row each.
     in property <[Header]> headers;
+    /// The folders a search found. Only the ones on screen.
+    in property <[FolderTile]> found-folders;
+    callback folder-open(int);
+    callback folder-menu(int, length, length);
+    /// Where a long page can go to, and where it is now. Empty when it has no such places.
+    in property <[Jump]> jumps;
+    in property <[JumpLetter]> jump-letters;
+    in property <int> jump-now;
+    /// A wheel, not the A to Z bar.
+    in property <bool> wheel;
+    callback jump-to(int);
     in property <length> grid-content;
     in-out property <length> grid-scroll;
     in property <bool> drop-visible;
