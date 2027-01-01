@@ -58,8 +58,8 @@ export struct HomeRow {
     index: int,
     y: length,
     h: length,
-    content: length,
-    scroll: length,
+    // Longer than the page, so it goes round
+    moves: bool,
     cards: [Card],
 }
 

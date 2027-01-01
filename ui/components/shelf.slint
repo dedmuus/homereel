@@ -1,16 +1,18 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { HomeRow } from "../models.slint";
+import { Hub } from "../hub.slint";
 import { Icon } from "icon_button.slint";
 import { VideoCard } from "video_card.slint";
 
-/// A title and one line of cards that scrolls sideways.
+/// A title and one line of cards that moves sideways.
 export component Shelf {
     in property <HomeRow> shelf;
     callback title-open();
     callback card-open(int);
     callback card-menu(int, length, length);
     callback page(int);
+    callback scroll(length);
     y: root.shelf.y;
     height: root.shelf.h;
     title := Rectangle {
@@ -39,31 +41,47 @@ export component Shelf {
             clicked => { root.title-open(); }
         }
     }
-    strip := Rectangle {
+    strip := TouchArea {
         y: 34px;
         height: root.shelf.h - 34px;
-        clip: true;
-        shift := Rectangle {
-            x: root.shelf.scroll;
-            width: root.shelf.content;
-            height: 100%;
-            animate x { duration: Theme.quick * 2; easing: ease-out; }
-            for card in root.shelf.cards: VideoCard {
-                card: card;
-                open => { root.card-open(card.index); }
-                menu(x, y) => { root.card-menu(card.index, x, y); }
+        // Up and down is for the page.
+        scroll-event(e) => {
+            if e.delta-x != 0px && abs(e.delta-x) >= abs(e.delta-y) {
+                root.scroll(e.delta-x);
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            clip: true;
+            Rectangle {
+                x: Hub.home-shifts[root.shelf.index];
+                width: 100000px;
+                height: 100%;
+                for card in root.shelf.cards: VideoCard {
+                    card: card;
+                    open => { root.card-open(card.index); }
+                    menu(x, y) => { root.card-menu(card.index, x, y); }
+                }
             }
         }
         for side in [-1, 1]: Rectangle {
-            property <bool> usable: side < 0 ? root.shelf.scroll < 0px : root.shelf.scroll > strip.width - root.shelf.content;
-            visible: self.usable;
-            x: side < 0 ? 0px : parent.width - self.width;
-            y: 8px;
-            width: 40px;
-            height: parent.height - 48px;
-            background: over.has-hover ? #1c1c1ce0 : #1c1c1c90;
+            // Only while the mouse is near that side.
+            property <bool> near: root.shelf.moves && strip.has-hover
+                && (side < 0 ? strip.mouse-x < 110px : strip.mouse-x > strip.width - 110px);
+            x: side < 0 ? 10px : parent.width - self.width - 10px;
+            // In the middle of the pictures, above the names.
+            y: 8px + (parent.height - 52px - self.height) / 2;
+            width: 32px;
+            height: 68px;
+            opacity: self.near ? 1 : 0;
+            animate opacity { duration: Theme.fade; easing: ease-out; }
+            border-radius: self.width / 2;
+            border-width: 1px;
+            border-color: #ffffff1f;
+            background: over.pressed ? Theme.down : over.has-hover ? #2e2e2ef5 : #1c1c1cd8;
             Icon { shape: side < 0 ? Icons.left : Icons.right; color: Theme.text-bright; }
-            over := TouchArea { clicked => { root.page(side); } }
+            over := TouchArea { enabled: parent.near; clicked => { root.page(side); } }
             accessible-role: button;
             accessible-label: side < 0 ? "Back" : "More";
             accessible-action-default => { root.page(side); }

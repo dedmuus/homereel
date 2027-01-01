@@ -33,8 +33,11 @@ The videos in these pictures were drawn for this page.
 
 ## More Features
 
+*   **Moving homepage**: The rows drift slowly past, and stop under the mouse. A sideways mouse
+    wheel moves them too.
 *   **Jump to a folder**: Point at the letters beside a long page to list its folders, and click
-    one to go there. The sort button's menu can change the letters to a wheel that you turn.
+    one to go there. Under "Experimental" in settings, you can change the letters to a wheel
+    that you turn.
 *   **Search**: Finds folders as well as files.
 *   **Random mode**: The dice in the player turns it on and off, and is orange while it is on.
     The dice on a page, or a folder's right-click menu, plays everything there with it on.

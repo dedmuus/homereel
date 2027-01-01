@@ -9,20 +9,31 @@ export component HomePage {
     changed width => { root.report(); }
     changed height => { root.report(); }
     init => { root.report(); }
-    page := Scroller {
+    function point() { Hub.home-pointer(pointer.has-hover, pointer.mouse-y); }
+    // Around the page, so that it also notices the mouse on a card.
+    pointer := TouchArea {
         width: 100%;
         height: 100%;
-        scroll <=> Hub.home-scroll;
-        content: Hub.home-content;
-        scrolled => { root.report(); }
-        for shelf in Hub.rows: Shelf {
-            x: 0px;
-            width: page.width;
-            shelf: shelf;
-            title-open => { Hub.home-row-open(shelf.index); }
-            card-open(index) => { Hub.home-card-open(shelf.index, index); }
-            card-menu(index, x, y) => { Hub.home-card-menu(shelf.index, index, x, y); }
-            page(side) => { Hub.home-row-page(shelf.index, side); }
+        changed has-hover => { root.point(); }
+        changed mouse-y => { root.point(); }
+        // Or else it would forget the mouse when the page cannot scroll.
+        scroll-event(e) => { accept }
+        page := Scroller {
+            width: 100%;
+            height: 100%;
+            scroll <=> Hub.home-scroll;
+            content: Hub.home-content;
+            scrolled => { root.report(); }
+            for shelf in Hub.rows: Shelf {
+                x: 0px;
+                width: page.width;
+                shelf: shelf;
+                title-open => { Hub.home-row-open(shelf.index); }
+                card-open(index) => { Hub.home-card-open(shelf.index, index); }
+                card-menu(index, x, y) => { Hub.home-card-menu(shelf.index, index, x, y); }
+                page(side) => { Hub.home-row-page(shelf.index, side); }
+                scroll(by) => { Hub.home-row-scroll(shelf.index, by); }
+            }
         }
     }
     if Hub.rows.length == 0: VerticalLayout {

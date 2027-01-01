@@ -1,16 +1,17 @@
 //! The homepage and the Library page: what they show, and where each card goes.
 
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use homereel::library::home::{self, RowKind};
 use homereel::library::scanner::Kind;
 use homereel::library::videos::{FoundFolder, Page as Listing, Query, Source, State, Video};
 use homereel::library::watch_state;
 use homereel::settings::Sort;
-use slint::{ComponentHandle, Model, VecModel};
+use slint::{ComponentHandle, Model, Timer, TimerMode, VecModel};
 
-use super::{App, Page, clock, send};
-use crate::ui::{Card, FolderTile, Header, HomeRow, Hub, Jump, JumpLetter};
+use super::{App, Page, clock, send, with};
+use crate::ui::{Card, DialogKind, FolderTile, Header, HomeRow, Hub, Jump, JumpLetter, Popup};
 
 const SIDE: f32 = 20.0;
 const GAP: f32 = 18.0;
@@ -26,6 +27,14 @@ const TILE: f32 = 62.0;
 const SHELF_CARD: f32 = 240.0;
 const SHELF_TITLE: f32 = 34.0;
 const SHELF: f32 = SHELF_TITLE + 8.0 + SHELF_CARD * 9.0 / 16.0 + NAME + 12.0;
+
+/// From one card of a homepage row to the next.
+const STEP: f32 = SHELF_CARD + GAP;
+/// How far a homepage row moves by itself in a second.
+const DRIFT: f32 = 5.0;
+const FRAME: Duration = Duration::from_millis(16);
+/// Keeps the cards left of the page inside the strip they are on.
+const LEFT: f32 = STEP * 2.0;
 
 /// The part of a page that is on screen, in the page's own units.
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -100,7 +109,47 @@ pub struct Grid {
 struct Shelf {
     row: home::HomeRow,
     cards: Rc<VecModel<Card>>,
+    /// At 0 the first card is at the left. Goes down to minus the length of the row.
     scroll: f32,
+    /// How fast it moves by itself, from 0 to 1.
+    pace: f32,
+    /// How far it still has to go after the owner moved it.
+    push: f32,
+    /// The first place that has a card. Places go on past both ends of the row.
+    first: i32,
+}
+
+impl Shelf {
+    fn length(&self) -> f32 {
+        self.row.videos.len() as f32 * STEP
+    }
+
+    /// A row that is longer than the page goes round.
+    fn moves(&self, width: f32) -> bool {
+        self.length() > width - SIDE * 2.0 + GAP
+    }
+
+    fn first_place(&self, width: f32) -> i32 {
+        if self.moves(width) {
+            ((-self.scroll - SIDE) / STEP).floor() as i32
+        } else {
+            0
+        }
+    }
+
+    /// Moves by this much, and round to the other end when it passes one.
+    fn shift(&mut self, by: f32, width: f32) {
+        self.scroll = if self.moves(width) {
+            let past = (self.scroll + by).rem_euclid(self.length());
+            if past == 0.0 {
+                0.0
+            } else {
+                past - self.length()
+            }
+        } else {
+            0.0
+        };
+    }
 }
 
 #[derive(Default)]
@@ -111,6 +160,14 @@ pub struct Home {
     pub loaded: bool,
     selected: Option<(usize, usize)>,
     rows: Rc<VecModel<HomeRow>>,
+    shifts: Rc<VecModel<f32>>,
+    /// How far down the page's visible part the mouse is.
+    pointer: Option<f32>,
+    /// The row that the arrow keys are in. It stands still until the mouse moves.
+    keys_in: Option<usize>,
+    /// Runs while the rows move.
+    clock: Timer,
+    moved_at: Option<Instant>,
 }
 
 /// Gives each item in a sliding range a fixed place, so scrolling changes as few as possible.
@@ -169,6 +226,7 @@ impl App {
         hub.set_headers(self.grid.headers.clone().into());
         hub.set_found_folders(self.grid.tiles.clone().into());
         hub.set_rows(self.home.rows.clone().into());
+        hub.set_home_shifts(self.home.shifts.clone().into());
     }
 
     /// Reads whatever the current page shows again.
@@ -642,6 +700,9 @@ impl App {
                     row,
                     cards: Rc::default(),
                     scroll: 0.0,
+                    pace: 0.0,
+                    push: 0.0,
+                    first: 0,
                 },
             })
             .collect();
@@ -656,11 +717,9 @@ impl App {
         }
         let content = self.home.shelves.len() as f32 * SHELF + 24.0;
         self.main.global::<Hub>().set_home_content(content);
-        for index in 0..self.home.shelves.len() {
-            self.scroll_shelf(index, 0.0);
-        }
         self.home.loaded = true;
         self.show_shelves();
+        self.run_home();
         self.main.window().request_redraw();
     }
 
@@ -671,22 +730,95 @@ impl App {
         }
     }
 
-    /// Moves one row sideways, and keeps it within its ends.
-    fn scroll_shelf(&mut self, index: usize, by: f32) {
-        let width = self.home.view.width;
-        let shelf = &mut self.home.shelves[index];
-        let least = (width - shelf_width(shelf.row.videos.len())).min(0.0);
-        shelf.scroll = (shelf.scroll + by).clamp(least, 0.0);
+    /// Moves one row by pages, for the buttons at its sides.
+    pub fn page_shelf(&mut self, index: usize, way: i32) {
+        let page = ((self.home.view.width - SIDE * 2.0) / STEP)
+            .floor()
+            .max(1.0)
+            * STEP;
+        self.push_shelf(index, -page * way as f32);
     }
 
-    pub fn page_shelf(&mut self, index: usize, way: i32) {
-        if index < self.home.shelves.len() {
-            let step = SHELF_CARD + GAP;
-            let page = ((self.home.view.width - SIDE * 2.0) / step)
-                .floor()
-                .max(1.0)
-                * step;
-            self.scroll_shelf(index, -page * way as f32);
+    /// Moves one row sideways. It slides there, unless animations are off.
+    pub fn push_shelf(&mut self, index: usize, by: f32) {
+        let width = self.home.view.width;
+        let Some(shelf) = self.home.shelves.get_mut(index) else {
+            return;
+        };
+        if self.animations {
+            shelf.push += by;
+            self.run_home();
+        } else {
+            shelf.shift(by, width);
+            self.show_shelves();
+        }
+    }
+
+    pub fn point_home(&mut self, y: Option<f32>) {
+        self.home.pointer = y;
+        self.home.keys_in = None;
+    }
+
+    /// Starts the clock that moves the rows, if they are on screen.
+    pub fn run_home(&mut self) {
+        let shown = self.place.page == Page::Home && !self.main.window().is_minimized();
+        if self.animations && shown && !self.home.clock.running() {
+            self.home.moved_at = None;
+            let step = || with(App::move_shelves);
+            self.home.clock.start(TimerMode::Repeated, FRAME, step);
+        } else if !shown {
+            self.home.clock.stop();
+        }
+    }
+
+    /// One step of the rows' slow movement. The row under the mouse stands still.
+    fn move_shelves(&mut self) {
+        let now = Instant::now();
+        let past = self.home.moved_at.replace(now).unwrap_or(now);
+        // After a pause, go on from the same place.
+        let past = (now - past).as_secs_f32().min(0.1);
+        let hub = self.main.global::<Hub>();
+        let covered = hub.get_popup() != Popup::None
+            || hub.get_dialog() != DialogKind::None
+            || hub.get_wrapped_card()
+            || hub.get_wrapped_open();
+        let home = &mut self.home;
+        let view = home.view;
+        let row_at = |y: f32| ((y + view.top - 12.0) / SHELF).floor().max(0.0) as usize;
+        let still = home.pointer.map(row_at);
+        let mut changed = false;
+        for (index, shelf) in home.shelves.iter_mut().enumerate() {
+            if covered || still == Some(index) || home.keys_in == Some(index) {
+                shelf.pace = 0.0;
+            } else {
+                shelf.pace = (shelf.pace + past).min(1.0);
+            }
+            // Every other row goes the other way.
+            let way = if index % 2 == 0 { -1.0 } else { 1.0 };
+            let mut by = way * DRIFT * shelf.pace * past;
+            if shelf.push != 0.0 {
+                let slide = if shelf.push.abs() < 0.5 {
+                    shelf.push
+                } else {
+                    shelf.push * (1.0 - (-past / 0.09).exp())
+                };
+                shelf.push -= slide;
+                by += slide;
+            }
+            let y = 12.0 + index as f32 * SHELF - view.top;
+            if by == 0.0 || !shelf.moves(view.width) {
+                shelf.push = 0.0;
+                continue;
+            }
+            shelf.shift(by, view.width);
+            if y < view.height && y + SHELF > 0.0 {
+                changed |= shelf.first_place(view.width) != shelf.first;
+                if !changed {
+                    home.shifts.set_row_data(index, shelf.scroll - LEFT);
+                }
+            }
+        }
+        if changed {
             self.show_shelves();
         }
     }
@@ -701,24 +833,34 @@ impl App {
         let end = (((top + height) / SHELF).ceil().max(0.0) as usize + 1).clamp(start, count);
         let mut rows = Vec::new();
         let mut missing = Vec::new();
-        for (index, shelf) in self.home.shelves.iter().enumerate().take(end).skip(start) {
-            let step = SHELF_CARD + GAP;
-            // One page more on each side, because the row slides into place.
-            let from = ((-shelf.scroll - width) / step).floor().max(0.0) as usize;
-            let to = ((-shelf.scroll + width * 2.0) / step).ceil() as usize;
+        let places = (width / STEP).ceil() as i32 + 2;
+        for (index, shelf) in self.home.shelves.iter_mut().enumerate() {
+            // The page may have become wider, or the row shorter.
+            shelf.shift(0.0, width);
+            let shift = shelf.scroll - LEFT;
+            if index >= self.home.shifts.row_count() {
+                self.home.shifts.push(shift);
+            } else if self.home.shifts.row_data(index) != Some(shift) {
+                self.home.shifts.set_row_data(index, shift);
+            }
+            if !(start..end).contains(&index) {
+                continue;
+            }
             let videos = &shelf.row.videos;
-            let (from, to) = (
-                from.min(videos.len()),
-                to.clamp(from.min(videos.len()), videos.len()),
-            );
+            let count = videos.len() as i32;
+            let moves = shelf.moves(width);
+            shelf.first = shelf.first_place(width);
+            let shown = if moves { places } else { count };
             let mut cards = Vec::new();
-            for (n, video) in videos.iter().enumerate().take(to).skip(from) {
+            for at in shelf.first..shelf.first + shown {
+                let n = at.rem_euclid(count) as usize;
+                let video = &videos[n];
                 let image = self.thumbs.get(video.id);
                 if image.is_none() {
                     missing.push(video.id);
                 }
                 cards.push(Card {
-                    x: SIDE + n as f32 * step,
+                    x: LEFT + SIDE + at as f32 * STEP,
                     y: 8.0,
                     w: SHELF_CARD,
                     h: SHELF_CARD * 9.0 / 16.0 + NAME,
@@ -728,7 +870,15 @@ impl App {
                     ..card(video, n)
                 });
             }
-            place(&shelf.cards, from, cards);
+            if moves {
+                // The pictures that come next on each side, one page of them.
+                let (from, to) = (shelf.first - places, shelf.first + shown * 2);
+                let next = (shelf.first + shown..to).chain(from..shelf.first);
+                let next = next.map(|at| videos[at.rem_euclid(count) as usize].id);
+                missing.extend(next.filter(|id| self.thumbs.get(*id).is_none()));
+            }
+            let first = shelf.first.rem_euclid(shown.max(1)) as usize;
+            place(&shelf.cards, first, cards);
             rows.push(HomeRow {
                 title: shelf.row.title.as_str().into(),
                 detail: videos.len().to_string().into(),
@@ -736,8 +886,7 @@ impl App {
                 index: index as i32,
                 y: 12.0 + index as f32 * SHELF,
                 h: SHELF,
-                content: shelf_width(videos.len()),
-                scroll: shelf.scroll,
+                moves,
                 cards: shelf.cards.clone().into(),
             });
         }
@@ -836,11 +985,17 @@ impl App {
         };
         let column = column.min(self.home.shelves[row].row.videos.len() - 1);
         self.home.selected = Some((row, column));
-        let left = SIDE + column as f32 * (SHELF_CARD + GAP);
+        self.home.keys_in = Some(row);
+        let width = self.home.view.width;
         let shelf = &self.home.shelves[row];
-        let (most, least) = (SIDE - left, self.home.view.width - SIDE - left - SHELF_CARD);
-        let by = shelf.scroll.min(least.max(most)).max(most) - shelf.scroll;
-        self.scroll_shelf(row, by);
+        if shelf.moves(width) {
+            // The row goes round, so take the nearest of the places this card comes by.
+            let at = SIDE + column as f32 * STEP + shelf.scroll + shelf.push;
+            let middle = (width - SHELF_CARD) / 2.0;
+            let at = at - ((at - middle) / shelf.length()).round() * shelf.length();
+            let by = at.min(width - SIDE - SHELF_CARD).max(SIDE) - at;
+            self.push_shelf(row, by);
+        }
         let (from, view) = (row as f32 * SHELF, self.home.view);
         let top = view
             .top
@@ -931,10 +1086,6 @@ fn initials<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(char, usize, usize
         }
     }
     found
-}
-
-fn shelf_width(count: usize) -> f32 {
-    SIDE * 2.0 + count as f32 * (SHELF_CARD + GAP) - GAP
 }
 
 #[cfg(test)]

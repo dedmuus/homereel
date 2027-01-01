@@ -129,6 +129,15 @@ export component SettingsPage {
                 on: Hub.update-at-start;
                 toggled => { Hub.set-update-at-start(self.on); }
             }
+            Rectangle { height: 12px; }
+            Title { text: "Experimental"; }
+            Note { text: "New ideas that may still change."; }
+            Line {
+                title: "Scroll bar on long pages";
+                detail: Hub.wheel ? "A wheel of folder names" : "Letters that list the folders";
+                VerticalLayout { alignment: center; TextButton { text: "A to Z bar"; primary: !Hub.wheel; clicked => { Hub.set-wheel(false); } } }
+                VerticalLayout { alignment: center; TextButton { text: "Wheel"; primary: Hub.wheel; clicked => { Hub.set-wheel(true); } } }
+            }
         }
     }
 }

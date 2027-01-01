@@ -417,11 +417,6 @@ impl App {
             })
             .checked = self.settings.sort == sort;
         }
-        menu.divider();
-        menu.heading("Scroll bar");
-        for (name, wheel) in [("A to Z bar", false), ("Wheel", true)] {
-            menu.choice(name, move |a| a.set_wheel(wheel)).checked = self.settings.wheel == wheel;
-        }
         menu
     }
 

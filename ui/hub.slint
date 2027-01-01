@@ -50,7 +50,12 @@ export global Hub {
     in-out property <length> home-scroll;
     in property <bool> has-folders;
     callback home-view(length, length, length);
+    /// How far each row is moved sideways.
+    in property <[length]> home-shifts;
     callback home-row-page(int, int);
+    callback home-row-scroll(int, length);
+    /// Whether the mouse is on the homepage, and how far down.
+    callback home-pointer(bool, length);
     callback home-row-open(int);
     callback home-card-open(int, int);
     callback home-card-menu(int, int, length, length);
@@ -82,6 +87,7 @@ export global Hub {
     in property <int> jump-now;
     /// A wheel, not the A to Z bar.
     in property <bool> wheel;
+    callback set-wheel(bool);
     callback jump-to(int);
     in property <length> grid-content;
     in-out property <length> grid-scroll;

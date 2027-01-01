@@ -8,6 +8,9 @@ use slint::winit_030::winit::window::ResizeDirection;
 use super::{App, Page, try_now, with};
 use crate::ui::{DialogKind, Hub, Popup};
 
+/// How much further a homepage row goes than the sideways wheel says.
+const WHEEL: f32 = 2.0;
+
 /// In the order the interface numbers the edges and corners.
 const EDGES: [ResizeDirection; 8] = [
     ResizeDirection::North,
@@ -83,6 +86,8 @@ fn wire_browsing(hub: &Hub<'_>) {
 
     hub.on_home_view(|w, h, top| with(move |a| a.home_view(w, h, top)));
     hub.on_home_row_page(|row, way| with(move |a| a.page_shelf(row as usize, way)));
+    hub.on_home_row_scroll(|row, by| with(move |a| a.push_shelf(row as usize, by * WHEEL)));
+    hub.on_home_pointer(|on, y| with(move |a| a.point_home(on.then_some(y))));
     hub.on_home_row_open(|row| with(move |a| a.open_shelf(row as usize)));
     hub.on_home_card_open(|row, column| {
         with(move |a| a.play_from_shelf(row as usize, column as usize));
@@ -106,6 +111,7 @@ fn wire_browsing(hub: &Hub<'_>) {
     hub.on_set_kind(|kind| with(move |a| a.set_kind(kind)));
     hub.on_set_search(|search| with(move |a| a.set_search(&search)));
     hub.on_set_cover_flow(|on| with(move |a| a.set_cover_flow(on)));
+    hub.on_set_wheel(|on| with(move |a| a.set_wheel(on)));
     hub.on_toggle_grouped(|| with(App::toggle_grouped));
     hub.on_play_all(|| with(App::play_all));
     hub.on_play_random(|| with(App::play_random_page));

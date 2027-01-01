@@ -1199,6 +1199,7 @@ impl App {
         self.player_tick();
         self.tick_wrapped();
         self.tick_mirrors();
+        self.run_home();
         if self
             .notice_until
             .is_some_and(|until| Instant::now() > until)
