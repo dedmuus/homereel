@@ -9,6 +9,8 @@ export component VideoCard {
     in property <bool> draggable;
     /// Shows an X while the mouse is on the card.
     in property <bool> removable;
+    /// The card is on a row that moves slowly by itself.
+    in property <bool> glides;
     property <bool> over-x;
     property <bool> hovered: touch.has-hover || root.over-x;
     callback open();
@@ -77,15 +79,23 @@ export component VideoCard {
             }
         }
     }
-    Text {
+    Rectangle {
         x: 2px;
         y: picture.height + 6px;
         width: parent.width - 4px;
         height: 22px;
-        text: root.card.name;
-        color: root.card.selected || root.hovered ? Theme.text-bright : Theme.text-item;
-        font-size: 14px;
-        overflow: elide;
+        Rectangle {
+            // As a picture, the name can move by less than a pixel.
+            cache-rendering-hint: root.glides;
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.card.name;
+                color: root.card.selected || root.hovered ? Theme.text-bright : Theme.text-item;
+                font-size: 14px;
+                overflow: elide;
+            }
+        }
         // The whole name, which often does not fit.
         HoverTip { text: root.card.name; hovered: touch.has-hover; pressed: touch.pressed; delay: 1s; }
     }

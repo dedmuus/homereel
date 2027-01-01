@@ -31,7 +31,7 @@ const SHELF: f32 = SHELF_TITLE + 8.0 + SHELF_CARD * 9.0 / 16.0 + NAME + 12.0;
 /// From one card of a homepage row to the next.
 const STEP: f32 = SHELF_CARD + GAP;
 /// How far a homepage row moves by itself in a second.
-const DRIFT: f32 = 5.0;
+const DRIFT: f32 = 8.0;
 const FRAME: Duration = Duration::from_millis(16);
 /// Keeps the cards left of the page inside the strip they are on.
 const LEFT: f32 = STEP * 2.0;

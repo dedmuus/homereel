@@ -57,9 +57,14 @@ export component Shelf {
             Rectangle {
                 x: Hub.home-shifts[root.shelf.index];
                 width: 100000px;
+                // Slint rounds pictures and words to whole pixels, which makes slow movement
+                // jump. It does not do that when they are scaled, even by this little.
+                transform-origin: { x: 0px, y: 0px };
+                transform-scale: root.shelf.moves ? 1.00002 : 1;
                 height: 100%;
                 for card in root.shelf.cards: VideoCard {
                     card: card;
+                    glides: root.shelf.moves;
                     open => { root.card-open(card.index); }
                     menu(x, y) => { root.card-menu(card.index, x, y); }
                 }
